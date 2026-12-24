@@ -1,0 +1,4 @@
+unit 0
+JEDEC id: ef 40 15
+"hello, flash"
+LSB first: f7 2 a8

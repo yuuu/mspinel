@@ -1,0 +1,10 @@
+unit 0: 0x50 0x76
+BME280 chip id: 0x60
+wrote 15 bytes
+"hello, eeprom"
+IOError: I2C0: write to 0x44 failed (PICO_ERROR_GENERIC)
+and the bus goes on: 0x60
+ArgumentError: I2C0: address 128 is not 7-bit
+ArgumentError: negative length -1 given
+ArgumentError: I2C5: no such unit
+ArgumentError: I2C: scl_pin and sda_pin are required

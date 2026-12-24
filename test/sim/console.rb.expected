@@ -1,0 +1,5 @@
+name? "Matz\n"
+number? 43
+a prompt with no newline, then a sleep
+written out
+to stderr

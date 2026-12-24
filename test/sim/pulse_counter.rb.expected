@@ -1,0 +1,7 @@
+[0, 0]
+[100, 7]
+[-30, 7]
+nil
+1
+10
+ArgumentError: PulseCounter: too many counters

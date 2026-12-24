@@ -1,0 +1,12 @@
+Network::WiFi.init failed: PICO_ERROR_NOT_FOUND
+false
+"LINK_NONET"
+nil
+"hello over TCP\n"
+5000
+Errno::ECONNREFUSED
+"a datagram"
+"rpspinel"
+nil
+1
+1

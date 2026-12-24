@@ -1,0 +1,7 @@
+the broker listens
+true
+["room/light", "on"]
+["room/text", 2000]
+nil
+false
+0

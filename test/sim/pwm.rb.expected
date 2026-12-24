@@ -1,0 +1,11 @@
+A 25%, B 75%
+A 0%, B 100%
+50 us of 100: 50%
+ArgumentError: PWM: GPIO2 at 2000 Hz: GPIO3's pair runs at 10007 Hz
+B stopped: 0%
+A alone at another frequency: 50%
+ArgumentError: PWM: GPIO18 shares its channel with GPIO2, a PWM already
+ArgumentError: PWM: negative frequency -1
+ArgumentError: PWM: GPIO4 at 1 Hz failed (PICO_ERROR_INVALID_ARG)
+ArgumentError: PWM: GPIO4 has no frequency yet
+9 Hz and 20 MHz

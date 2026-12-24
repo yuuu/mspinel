@@ -1,0 +1,5 @@
+1 0 1
+pulled down: 0
+pulled up: 1, high?: true
+driven low against its pull-up: 0
+ArgumentError: GPIO99: setup failed (PICO_ERROR_INVALID_ARG)
