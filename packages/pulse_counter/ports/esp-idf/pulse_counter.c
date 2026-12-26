@@ -79,14 +79,14 @@ static void close_slot(int s) {
 }
 
 /* One phase's channel: counts on its edges, the direction set by the other
-   phase's level. Channel A goes down on a rising edge while B is low,
-   channel B up on a rising edge while A is low (the other phase high
-   reverses them), so B leading A counts up: PicoRuby's direction. */
+   phase's level. Channel A goes down on a rising edge while B is high,
+   channel B up on a rising edge while A is high (the other phase low
+   reverses them), so A leading B counts up: PicoRuby's direction. */
 static esp_err_t add_channel(pcnt_slot_t *p, int i, int edge_pin, int level_pin) {
   pcnt_chan_config_t cfg = { .edge_gpio_num = edge_pin, .level_gpio_num = level_pin };
   esp_err_t err = pcnt_new_channel(p->unit, &cfg, &p->chan[i]);
   if (err != ESP_OK) return err;
-  /* the actions on a rising and a falling edge while the other phase is low */
+  /* the actions on a rising and a falling edge while the other phase is high */
   pcnt_channel_edge_action_t up = PCNT_CHANNEL_EDGE_ACTION_INCREASE;
   pcnt_channel_edge_action_t down = PCNT_CHANNEL_EDGE_ACTION_DECREASE;
   err = pcnt_channel_set_edge_action(p->chan[i], i == 0 ? down : up, i == 0 ? up : down);

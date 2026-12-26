@@ -30,7 +30,7 @@ typedef struct {
   bool counting;
   PIO pio;
   uint sm;
-  bool reversed; /* phase A is the higher pin */
+  bool reversed; /* phase A is the lower pin, whose lead counts down */
   int32_t zero;  /* the count at the last clear */
 } counter;
 
@@ -153,7 +153,7 @@ int mspinel_pulse_counter_open(int pin_a, int pin_b, int glitch_ns, int pull_up)
   pio_sm_exec(c->pio, c->sm, pio_encode_set(pio_y, 0));
   /* the pins as they are now are the last sample: no edge at the start */
   pio_sm_exec(c->pio, c->sm, pio_encode_mov(pio_osr, pio_pins));
-  c->reversed = pin_a > pin_b;
+  c->reversed = pin_a < pin_b;
   c->zero = 0;
   c->counting = true;
   pio_sm_set_enabled(c->pio, c->sm, true);

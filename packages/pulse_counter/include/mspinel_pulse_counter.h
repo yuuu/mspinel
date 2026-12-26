@@ -4,7 +4,7 @@
 #define MSPINEL_PULSE_COUNTER_H
 
 /* A counter of the edges of both phases (x4) on pin_a and pin_b, started
-   from 0: up while B leads A. Pulses shorter than glitch_ns are left out as
+   from 0: up while A leads B. Pulses shorter than glitch_ns are left out as
    well as the chip can (0: none are). Negative when it cannot be had, with
    the reason in mspinel_reason() (mspinel_err.h). It is taken until the
    chip restarts. */

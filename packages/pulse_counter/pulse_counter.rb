@@ -19,7 +19,7 @@ end
 class PulseCounter
   attr_reader :pin_a, :pin_b #: Integer
 
-  # PulseCounter.new(5, 6) counts up while B leads A, as PicoRuby's does;
+  # PulseCounter.new(5, 6) counts up while A leads B, as PicoRuby's does;
   # swap the pins to turn the sign around. Pulses shorter than glitch_ns are
   # ignored (0: none are), and pull_up: false leaves the pins' pull-ups off.
   #

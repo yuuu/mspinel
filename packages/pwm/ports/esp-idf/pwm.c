@@ -1,8 +1,9 @@
 /* mspinel_pwm.h on ESP-IDF's LEDC peripheral. Each PWM object takes one
    LEDC channel; the channels share the timers (4) by frequency, so as
    many outputs as there are channels can run at up to four frequencies.
-   The duty resolution is the finest the frequency allows (14 bits at most
-   on the ESP32-S3 and -C3). */
+   The duty resolution is the finest the frequency allows, but for the
+   timer's own finest (14 bits on the ESP32-S3 and -C3): with that one, a
+   duty of 100% overflows the chip's counter and the output stays low. */
 #include <math.h>
 #include <stdbool.h>
 #include "driver/gpio.h"
@@ -74,7 +75,7 @@ static esp_err_t take_timer(uint32_t freq, int *ret) {
     if (timers[t].refs == 0) {
       uint32_t bits = ledc_find_suitable_duty_resolution(MSPINEL_PWM_SRC_HZ, freq);
       if (bits == 0) return mspinel_fail(ESP_ERR_INVALID_ARG, "too fast for the chip");
-      if (bits > SOC_LEDC_TIMER_BIT_WIDTH) bits = SOC_LEDC_TIMER_BIT_WIDTH;
+      if (bits >= SOC_LEDC_TIMER_BIT_WIDTH) bits = SOC_LEDC_TIMER_BIT_WIDTH - 1;
       ledc_timer_config_t cfg = {
         .speed_mode = MSPINEL_PWM_MODE,
         .duty_resolution = (ledc_timer_bit_t)bits,

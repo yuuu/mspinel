@@ -1,7 +1,7 @@
 [0, 0]
-[100, 7]
-[-30, 7]
+[-100, -7]
+[30, -7]
 nil
-1
+-1
 10
 ArgumentError: PulseCounter(GPIO14, GPIO15): every PIO state machine is taken
