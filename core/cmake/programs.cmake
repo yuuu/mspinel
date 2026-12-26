@@ -69,11 +69,16 @@ set_source_files_properties(${VM_OBJS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED
 # A package's C, linked once and shared by every VM (mspinel_vm.h): what is
 # the same everywhere beside its .rb, and this port's in ports/<port>/. Its
 # contract, which every port's C includes, is in include/. A package is one
-# directory down, or two (net/mqtt).
+# directory down, or two (net/mqtt). One this port has no C for is left out
+# whole: check_ports.cmake names it when a program uses it.
 set(MSPINEL_PACKAGE_C_SRCS)
 set(MSPINEL_FIRMWARE_INCLUDES)
 foreach(root ${PACKAGE_ROOTS})
-  foreach(package ${root}/* ${root}/*/*)
+  file(GLOB packages LIST_DIRECTORIES true CONFIGURE_DEPENDS ${root}/* ${root}/*/*)
+  foreach(package ${packages})
+    if(IS_DIRECTORY ${package}/ports AND NOT IS_DIRECTORY ${package}/ports/${MSPINEL_PORT})
+      continue()
+    endif()
     file(GLOB srcs CONFIGURE_DEPENDS ${package}/*.c ${package}/ports/${MSPINEL_PORT}/*.c)
     file(GLOB incs LIST_DIRECTORIES true CONFIGURE_DEPENDS ${package}/include)
     list(APPEND MSPINEL_PACKAGE_C_SRCS ${srcs})

@@ -1,0 +1,23 @@
+"TLSv1.2"
+0
+true
+"hello over TLS\n"
+"nobody\n"
+"test.server\n"
+[40000, 40000]
+5001
+true
+nil
+true
+"/CN=test client\n"
+"none\n"
+another CA: SocketError: SSL handshake: X509 - Certificate verification failed, e.g. CRL, CA or signature check failed (The certificate is not correctly signed by the trusted CA)
+the wrong name: SocketError: SSL handshake: X509 - Certificate verification failed, e.g. CRL, CA or signature check failed (The certificate Common Name (CN) does not match with the expected CN)
+no CA of ours: SocketError: SSL handshake: the server's certificate is not signed by a CA the firmware carries
+no name: SocketError: SSLSocket#hostname= is needed to verify the server (or use SSLSocket.open)
+not a certificate: SocketError: CA certificate: X509 - The CRT/CRL/CSR format is invalid, e.g. different type expected
+silence: IO::TimeoutError: SSL read: timed out
+closed: IOError: closed stream
+a server that says nothing: IO::TimeoutError: SSL handshake: timed out
+["room/light", "on"]
+["room/text", 2000]

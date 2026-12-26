@@ -63,6 +63,11 @@ belongs in both. Usage is in README.md.
   with `BOARD=xiao_esp32s3` run in the image espinel's `rake image` builds.
   Under QEMU `esp_wifi_start` never returns, so a test there goes no further
   than Wi-Fi's absence and uses `Network::Ethernet`.
+- `mbedtls` and `ssl_socket` have an ESP32 port only. Their C beside the
+  `.rb` is left out of a firmware whose port has none (`programs.cmake`).
+  ESP-IDF's `esp_aes_gcm_update` starts every call at a new block, so
+  `mbedtls.c` gives it whole blocks and holds the rest back; its
+  `update_ad` counts the last call's data alone, so there is one.
 - `packages/<name>/`: `require "<name>"`. `<name>.rb` is every port's: what
   differs between chips it asks the C side, and it never branches on one.
   `include/mspinel_<name>.h` is the contract, `ports/<sdk>/` its C for one

@@ -29,8 +29,9 @@ covers, as the emulator does not model it:
   against a pseudo-terminal and a directory.
 - The RP2350's erratum E9 (see `gpio` below).
 
-espinel has, and rpspinel does not: TLS (`mbedtls`, `ssl_socket`, MQTT over
-TLS), and a gem and release image to build projects without this checkout.
+TLS (`mbedtls`, `ssl_socket`, MQTT over TLS) is there on an ESP32 only.
+espinel has, and rpspinel does not, a gem and release image to build
+projects without this checkout.
 
 ## Requirements
 
@@ -94,13 +95,15 @@ program, so `rake flash monitor` misses nothing.
 | `wifi_ap` | makes the board an access point that echoes UDP |
 | `wifi_http` | joins Wi-Fi, fetches a page and serves one that switches the LED |
 | `mqtt` | publishes to an MQTT broker, and switches the LED on its messages |
+| `wifi_https` | fetches a page over TLS (an ESP32) |
+| `aws_iot` | talks to AWS IoT Core over MQTT with TLS and the thing's certificate (an ESP32) |
 
 ```sh
 bundle exec rake flash monitor PROJECT=examples/blink
 ```
 
-`wifi_http` and `mqtt` read a `config.rb` (ignored by git); copy their
-`config.example.rb` first. The Wi-Fi ones need a board with
+`wifi_http`, `mqtt`, `wifi_https` and `aws_iot` read a `config.rb` (ignored
+by git); copy their `config.example.rb` first. The Wi-Fi ones need a board with
 it: `BOARD=pico2_w` or `xiao_esp32s3`.
 
 ## Packages
@@ -120,6 +123,8 @@ it: `BOARD=pico2_w` or `xiao_esp32s3`.
 | `task` | `Task.new(:name)` starts `tasks/<name>.rb`; `Task::Queue` (see Tasks) |
 | `network` | `Network::WiFi` (`init(country)`, `connect_timeout(ssid, password, auth, seconds)`, `ipv4_address`, ...) and `Network::WiFi::AccessPoint` (`start(ssid, password, channel:, max_connections:)`, `stop`, `station_count`, ...); `Network::Ethernet`, the one QEMU gives an ESP32 |
 | `net/mqtt` | an MQTT 3.1.1 client, `Net::MQTT::Client`, with QoS 0 and 1 |
+| `ssl_socket` | TLS clients, `SSLSocket.open(host, port, SSLContext.new)`, on an ESP32 (see Networking) |
+| `mbedtls` | `MbedTLS::Digest`, `HMAC`, `CMAC`, `Cipher` (AES-CBC and GCM), `PKey::RSA` and `PKey::EC`, on an ESP32 |
 
 The peripheral packages follow the
 [peripheral interface guide](https://github.com/mruby/microcontroller-peripheral-interface-guide)
@@ -203,6 +208,13 @@ Network::WiFi.connect_timeout("my-ssid", "my-password", Network::WiFi::Auth::WPA
 s = TCPSocket.new("example.com", 80)
 ```
 
+On an ESP32, `require "ssl_socket"` adds TLS 1.2. The server is checked
+against ESP-IDF's bundle of root certificates, or the ones given to
+`SSLContext#set_ca_pem`; dates are not checked. Close a socket when done: a
+session takes about 20 KB. MQTT goes over TLS with `ssl_context:`, in a
+program that requires `ssl_socket` too. On the RP2350 a program that uses
+either package does not build, and the build names it.
+
 ### Limits
 
 - Integers are 32-bit, `Thread` and `Fiber` are not there, and there are no
@@ -225,7 +237,9 @@ server) with the address and undefined behaviour sanitizers.
 `test:sim` runs each program in `test/conformance/` and `test/sim/` as a firmware on the emulated
 chip and compares its output with `<name>.expected`; with
 `BOARD=xiao_esp32s3`, `test/esp-idf/` in place of `test/sim/`, on QEMU. A line
-`# sim: <arguments>` in a program puts devices on its buses.
+`# sim: <arguments>` in a program puts devices on its buses; for QEMU,
+`# beside: <script>` runs a Ruby program next to it, such as the TLS server
+of `test/esp-idf/tls`.
 
 ## License
 

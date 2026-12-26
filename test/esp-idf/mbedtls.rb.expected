@@ -1,0 +1,54 @@
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+a9993e364706816aba3e25717850c26c9cd0d89d
+f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8
+b16329f0c5b639c47db3550666ef67fd5bd78ceb2057bf2aef4032389b47ff38
+espinel on the ESP32-S3
+bb1d6929e95937287fa37d129b756746
+100 16
+true
+true
+false
+Cipher#finish: bad decrypt
+true
+-----BEGIN EC PRIVATE KEY-----
+false
+-----BEGIN PUBLIC KEY-----
+true
+false
+PKey error: key type mismatch
+PKey error: UNKNOWN ERROR CODE (3D00)
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+8013a82140d916576e2cf550b27449a368abec66cc154a7d9f599019d33aa3d2
+RuntimeError: Digest#finish: called out of order
+ArgumentError: invalid algorithm
+691a295761c218f56a5047ca4482f94926a6617a4c664129a744040aff7459d0
+RuntimeError: HMAC#update: called out of order
+691a295761c218f56a5047ca4482f94926a6617a4c664129a744040aff7459d0
+070a16b46b4d4144f79bdd9dd04a287c
+dfa66747de9ae63030ca32611497c827
+51f0bebf7e3b9d92fc49741779363cfe
+027666bca6dcc4c29c31ad626e9514959a00dc55f4c31ed2121b33af3c37193dc2147bfdf30bd17ca7366c47a3e3f9aa
+abcdefghijklmnopqrstuvwxyzabcdefg
+027666bca6dcc4c29c31ad626e9514959a00dc55f4c31ed2121b33af3c37193d1a8cc47757abf78acaa495f9695b4fc505ad539d4dadb48268dec854228bdc7e
+abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv
+RuntimeError: Cipher#update: called out of order
+ArgumentError: key length is invalid
+250140db470e0dfd746c5794edbfc096e5
+RuntimeError: Cipher#update_ad: the associated data comes in one piece, before the rest
+RuntimeError: Cipher#update: called out of order
+19e1c220894c5fb93006f66011f793b8
+8fb3ba6555e51114593b6b09cd0534e9139b6560c9053b5e
+[true, true]
+[true, true]
+[true, true]
+[true, true]
+[true, true]
+MbedTLS::PKey::PKeyError: PKey error: key type mismatch
+MbedTLS::PKey::PKeyError: PKey error: invalid curve name
+true

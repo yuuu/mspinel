@@ -11,7 +11,9 @@
 # is built. A test passes when the program exits with 0 (or the status a line
 # "# exit: <n>" names) and its output equals the snapshot, less ESP-IDF's
 # log lines and the ones tasks end with. Of a program that restarts the chip
-# the last run counts.
+# the last run counts. A line "# beside: <script>" names a Ruby program, by its
+# path from the test's directory, that runs next to QEMU (a server, which the
+# test reaches at 10.0.2.2) from its first line of output on.
 require "etc"
 require "fileutils"
 require "open3"
@@ -95,9 +97,23 @@ def run(entry, image)
   text
 end
 
+# Runs the script entry names next to the block
+def beside(entry)
+  script = File.read(entry)[/^# beside: (\S+)$/, 1] or return yield
+  Open3.popen2e("ruby", File.expand_path(script, File.dirname(entry))) do |stdin, out, wait|
+    stdin.close
+    first = out.gets or abort "#{script} ended at once"
+    log = Thread.new { first + out.read }
+    text = yield
+    Process.kill("KILL", wait.pid)
+    File.write(File.join(LOG_DIR, "#{name_of(entry)}.beside.log"), log.value)
+    text
+  end
+end
+
 # [passed, report]
 def check(entry, image, regen)
-  text = run(entry, image)
+  text = beside(entry) { run(entry, image) }
   return [false, "it crashed\n#{text.lines.last(20).join}"] if text.match?(CRASH_RE)
 
   start = text.rindex(BEGIN_MARKER) or return [false, "it never started\n#{text.lines.last(20).join}"]

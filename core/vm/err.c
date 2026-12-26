@@ -4,7 +4,7 @@
 #include "mspinel_err.h"
 #include "mspinel_vm.h"
 
-#define REASON_MAX 96
+#define REASON_MAX 256
 
 static char *reason(void) {
   static const char key;
