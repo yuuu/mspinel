@@ -5,3 +5,7 @@ true
 [:bytes, :threshold, :count, :full_count]
 true
 true
+true
+ArgumentError: unknown region: :flash (:all, :internal or :spiram)
+["heap", "stack", "gc"]
+true

@@ -30,6 +30,9 @@ require "optparse"
 require "shellwords"
 require "tmpdir"
 
+# whatever the locale: the container has none
+Encoding.default_external = Encoding::UTF_8
+
 PROJECT = File.expand_path("..", __dir__)
 TEST_DIR = File.join(PROJECT, "test", "sim")
 TEST_DIRS = [File.join(PROJECT, "test", "conformance"), TEST_DIR].freeze
@@ -125,6 +128,7 @@ end
 # [passed, report] of a test that was built
 def check(entry, elf, options)
   text, err = run(entry, elf, options[:timeout])
+  text = text.scrub
   output, status = program_output(text)
   wanted = directive(entry, "exit").then { |s| s.empty? ? 0 : Integer(s) }
   expected_file = expected_of(entry)

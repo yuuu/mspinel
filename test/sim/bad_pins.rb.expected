@@ -11,4 +11,4 @@ ArgumentError: UART2: no such unit
 ArgumentError: SPI: GPIO99 is not an SCK
 ArgumentError: SPI0: setup failed (PICO_ERROR_INVALID_ARG)
 ArgumentError: SPI0: setup failed (PICO_ERROR_INVALID_ARG)
-ArgumentError: PulseCounter(GPIO99, GPIO98): setup failed (PICO_ERROR_INVALID_ARG)
+ArgumentError: PulseCounter(GPIO99, GPIO98): the chip has no GPIO99

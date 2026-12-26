@@ -1,5 +1,4 @@
-/* A quadrature encoder counted by a PIO state machine, behind plain-int
-   functions so the Ruby side binds them with ffi_func. The state machine
+/* mspinel_pulse_counter.h on the RP2350, by PIO: a state machine
    samples both phases, looks the change up in a jump table and keeps the
    count (32 bits, x4: every edge of both) in its Y register, with no
    interrupt and no CPU time; it pushes the count after each sample, and a
@@ -19,6 +18,7 @@
 #include "semphr.h"
 #include "task.h"
 #include "mspinel_err.h"
+#include "mspinel_pulse_counter.h"
 
 #define SLOTS (NUM_PIOS * NUM_PIO_STATE_MACHINES)
 /* the longest way round the program, from one sample to the next */
@@ -27,7 +27,7 @@
 enum { DECREMENT = 14, UPDATE = 15, INCREMENT = 21, WRAP = 23 };
 
 typedef struct {
-  bool used, counting;
+  bool counting;
   PIO pio;
   uint sm;
   bool reversed; /* phase A is the higher pin */
@@ -55,32 +55,7 @@ static bool take_lock(void) {
 }
 static void give_lock(void) { xSemaphoreGive(lock); }
 
-static bool valid(int s) { return s >= 0 && s < SLOTS && slots[s].used; }
-
-/* A free slot, or -1 when all are taken. */
-int mspinel_pulse_counter_new(void) {
-  int found = -1;
-  if (!take_lock()) return -1;
-  for (int s = 0; s < SLOTS && found < 0; s++) {
-    if (!slots[s].used) {
-      slots[s] = (counter){ .used = true };
-      found = s;
-    }
-  }
-  give_lock();
-  return found;
-}
-
-/* Gives slot s back, its state machine stopped. */
-void mspinel_pulse_counter_close(int s) {
-  if (!valid(s) || !take_lock()) return;
-  if (slots[s].counting) {
-    pio_sm_set_enabled(slots[s].pio, slots[s].sm, false);
-    pio_sm_unclaim(slots[s].pio, slots[s].sm);
-  }
-  slots[s] = (counter){ 0 };
-  give_lock();
-}
+static bool valid(int s) { return s >= 0 && s < SLOTS && slots[s].counting; }
 
 /* The program: 16 jumps, indexed by the last sample and this one (two bits
    each, the lower pin's the lower), of which the last two are the start of
@@ -119,8 +94,8 @@ static bool load(PIO pio) {
 }
 
 /* A state machine of a PIO that has the program, or takes it now, and sees
-   both pins */
-static int claim(counter *c, uint high) {
+   both pins; its slot, or -1. Its place in the table is its own. */
+static int claim(uint high) {
   uint base = high >= 32 ? 16 : 0;
   for (uint i = 0; i < NUM_PIOS; i++) {
     PIO pio = PIO_INSTANCE(i);
@@ -132,33 +107,34 @@ static int claim(counter *c, uint high) {
       loaded[i] = true;
     }
     int sm = pio_claim_unused_sm(pio, false);
-    if (sm >= 0) {
-      c->pio = pio;
-      c->sm = (uint)sm;
-      return PICO_OK;
-    }
+    if (sm < 0) continue;
+    int s = (int)(i * NUM_PIO_STATE_MACHINES) + sm;
+    slots[s] = (counter){ .pio = pio, .sm = (uint)sm };
+    return s;
   }
-  return PICO_ERROR_INSUFFICIENT_RESOURCES;
+  return -1;
 }
 
-/* Starts slot s counting the A/B phases on pin_a and pin_b, two pins side
-   by side; the pins are sampled every glitch_ns, or with 0 as fast as the
-   state machine goes. */
-int mspinel_pulse_counter_setup(int s, int pin_a, int pin_b, int glitch_ns, int pull_up) {
-  if (!valid(s) || slots[s].counting || glitch_ns < 0) return PICO_ERROR_INVALID_ARG;
-  if (pin_a < 0 || pin_a >= NUM_BANK0_GPIOS || pin_b < 0 || pin_b >= NUM_BANK0_GPIOS) return PICO_ERROR_INVALID_ARG;
-  if (pin_a - pin_b != 1 && pin_b - pin_a != 1) return PICO_ERROR_INVALID_ARG;
-  /* in 256ths, 1 to 65535 */
-  uint64_t div = (uint64_t)glitch_ns * clock_get_hz(clk_sys) / 1000000000u * 256 / LOOP_CYCLES;
-  if (div < 256) div = 256;
-  if (div >= (uint64_t)65536 * 256) return PICO_ERROR_INVALID_ARG;
-  uint low = (uint)(pin_a < pin_b ? pin_a : pin_b);
-  counter *c = &slots[s];
+static bool valid_pin(int pin) { return pin >= 0 && pin < NUM_BANK0_GPIOS; }
 
-  if (!take_lock()) return PICO_ERROR_INSUFFICIENT_RESOURCES;
-  int err = claim(c, low + 1);
+/* The pins are sampled every glitch_ns, or with 0 as fast as the state
+   machine goes. */
+int mspinel_pulse_counter_open(int pin_a, int pin_b, int glitch_ns, int pull_up) {
+  if (!valid_pin(pin_a) || !valid_pin(pin_b))
+    return mspinel_fail(-1, "the chip has no GPIO%d", valid_pin(pin_a) ? pin_b : pin_a);
+  if (pin_a - pin_b != 1 && pin_b - pin_a != 1) return mspinel_fail(-1, "the pins must be side by side");
+  /* in 256ths, 1 to 65535 */
+  uint64_t div =
+      glitch_ns < 0 ? UINT64_MAX : (uint64_t)glitch_ns * clock_get_hz(clk_sys) / 1000000000u * 256 / LOOP_CYCLES;
+  if (div < 256) div = 256;
+  if (div >= (uint64_t)65536 * 256) return mspinel_fail(-1, "glitch_ns %d is out of range", glitch_ns);
+  uint low = (uint)(pin_a < pin_b ? pin_a : pin_b);
+
+  if (!take_lock()) return mspinel_fail(-1, "out of memory");
+  int s = claim(low + 1);
   give_lock();
-  if (err != PICO_OK) return err;
+  if (s < 0) return mspinel_fail(-1, "every PIO state machine is taken");
+  counter *c = &slots[s];
 
   for (uint pin = low; pin <= low + 1; pin++) {
     gpio_init(pin);
@@ -181,7 +157,7 @@ int mspinel_pulse_counter_setup(int s, int pin_a, int pin_b, int glitch_ns, int 
   c->zero = 0;
   c->counting = true;
   pio_sm_set_enabled(c->pio, c->sm, true);
-  return PICO_OK;
+  return s;
 }
 
 /* The state machine's own count: the newest it pushed. The FIFO may hold
@@ -193,21 +169,17 @@ static int32_t position(counter *c) {
   return c->reversed ? -n : n;
 }
 
-/* The count of slot s since its start or its last clear, 0 for one not
-   counting */
 int mspinel_pulse_counter_count(int s) {
-  if (!valid(s) || !slots[s].counting || !take_lock()) return 0;
+  if (!valid(s) || !take_lock()) return 0;
   int32_t n = (int32_t)((uint32_t)position(&slots[s]) - (uint32_t)slots[s].zero);
   give_lock();
   return n;
 }
 
 int mspinel_pulse_counter_clear(int s) {
-  if (!valid(s) || !slots[s].counting) return PICO_ERROR_INVALID_STATE;
+  if (!valid(s)) return PICO_ERROR_INVALID_STATE;
   if (!take_lock()) return PICO_ERROR_INSUFFICIENT_RESOURCES;
   slots[s].zero = position(&slots[s]);
   give_lock();
   return PICO_OK;
 }
-
-int mspinel_pulse_counter_none_left(void) { return PICO_ERROR_INSUFFICIENT_RESOURCES; }

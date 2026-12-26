@@ -4,4 +4,4 @@
 nil
 1
 10
-ArgumentError: PulseCounter: too many counters
+ArgumentError: PulseCounter(GPIO14, GPIO15): every PIO state machine is taken

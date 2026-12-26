@@ -1,7 +1,8 @@
 # Small values kept in the flash, which outlive a reset and a power cut, as
-# Arduino's Preferences keeps them: Strings under keys, in a namespace. They
-# are in a log of 16 KB near the end of the flash (prefs_log.c), which a new
-# firmware leaves as it is; names of both are at most 15 characters.
+# Arduino's Preferences keeps them: Strings under keys, in a namespace.
+# Names of both are at most 15 bytes. On an RP2350 they are in a log of
+# 16 KB near the end of the flash, which a new firmware leaves as it is; on
+# an ESP32 in ESP-IDF's NVS (non-volatile storage), the "nvs" partition.
 #
 #   store = Preferences.new("rover")
 #   store["route"] = "1200,-300,1571"
@@ -9,62 +10,67 @@
 #   store.delete("route")
 #   store["route"]          # => nil
 #
-# A value is a String of up to 1023 bytes, without NUL. A write is
-# in the flash before it returns, and a power cut in the middle of one leaves
-# the old value or the new. It stops both cores for as long as the flash
-# takes, 50 ms or so when it erases. An error raises IOError; a name too long,
-# ArgumentError. The C half is preferences.c in this package.
-module PicoPreferences
+# A value is a String of up to 1023 bytes, without NUL. A write is in the
+# flash before it returns, and a power cut in the middle of one leaves the
+# old value or the new. On an RP2350 it stops both cores for as long as the
+# flash takes, 50 ms or so when it erases. An error raises IOError; a name
+# too long, ArgumentError. The C half is preferences.c and each port's
+# (include/mspinel_preferences.h, ports/).
+module MspinelPreferences
+  ffi_const :MSPINEL_PREFS_NAME_MAX, 15
+  ffi_const :MSPINEL_PREFS_NOT_FOUND, 1
   ffi_func :mspinel_prefs_init, [], :int
-  ffi_func :mspinel_prefs_status, [], :int
-  ffi_func :mspinel_prefs_not_found, [], :int
-  ffi_func :mspinel_prefs_get_str, [:str, :str], :str
-  ffi_func :mspinel_prefs_set_str, [:str, :str, :str], :int
-  ffi_func :mspinel_prefs_erase, [:str, :str], :int
-  ffi_func :mspinel_err_name, [:int], :str
+  ffi_func :mspinel_prefs_get, [:str, :str], :int
+  ffi_func :mspinel_prefs_value, [], :str
+  ffi_func :mspinel_prefs_set, [:str, :str, :str], :int
+  ffi_func :mspinel_prefs_delete, [:str, :str], :int
+  ffi_func :mspinel_reason, [], :str
 end
 
 class Preferences
-  NAME_MAX = 15
+  NAME_MAX = MspinelPreferences::MSPINEL_PREFS_NAME_MAX
 
   attr_reader :namespace #: String
 
   #: (top) -> void
   def initialize(namespace)
     @namespace = Preferences.check_name(namespace.to_s, "namespace")
-    err = PicoPreferences.mspinel_prefs_init
-    raise IOError, "Preferences: init failed (#{PicoPreferences.mspinel_err_name(err)})" if err != 0
+    check(MspinelPreferences.mspinel_prefs_init, "init")
   end
 
   # The value of key, or nil when there is none
   #: (top) -> String?
   def [](key)
     k = Preferences.check_name(key.to_s, "key")
-    value = PicoPreferences.mspinel_prefs_get_str(@namespace, k)
-    err = PicoPreferences.mspinel_prefs_status
-    return nil if err == PicoPreferences.mspinel_prefs_not_found
-    raise IOError, "Preferences: reading #{k} failed (#{PicoPreferences.mspinel_err_name(err)})" if err != 0
-    value
+    err = MspinelPreferences.mspinel_prefs_get(@namespace, k)
+    return nil if err == MspinelPreferences::MSPINEL_PREFS_NOT_FOUND
+    check(err, "reading #{k}")
+    MspinelPreferences.mspinel_prefs_value
   end
 
   #: (top, top) -> void
   def []=(key, value)
     k = Preferences.check_name(key.to_s, "key")
-    err = PicoPreferences.mspinel_prefs_set_str(@namespace, k, value.to_s)
-    raise IOError, "Preferences: writing #{k} failed (#{PicoPreferences.mspinel_err_name(err)})" if err != 0
+    check(MspinelPreferences.mspinel_prefs_set(@namespace, k, value.to_s), "writing #{k}")
   end
 
   # Removes key; nothing happens when there is none
   #: (top) -> nil
   def delete(key)
     k = Preferences.check_name(key.to_s, "key")
-    err = PicoPreferences.mspinel_prefs_erase(@namespace, k)
-    raise IOError, "Preferences: deleting #{k} failed (#{PicoPreferences.mspinel_err_name(err)})" if err != 0
+    check(MspinelPreferences.mspinel_prefs_delete(@namespace, k), "deleting #{k}")
     nil
   end
 
   def self.check_name(name, what)
-    raise ArgumentError, "Preferences #{what} too long (#{NAME_MAX} at most): #{name}" if name.empty? || name.size > NAME_MAX
+    raise ArgumentError, "Preferences #{what} too long (#{NAME_MAX} bytes at most): #{name}" if name.bytesize > NAME_MAX
+    raise ArgumentError, "Preferences #{what} is empty" if name.empty?
     name
+  end
+
+  private
+
+  def check(err, what)
+    raise IOError, "Preferences: #{what} failed: #{MspinelPreferences.mspinel_reason}" if err != 0
   end
 end

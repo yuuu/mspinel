@@ -8,4 +8,3 @@ if store["count"].nil?
   Machine.reset
 end
 puts "started again after #{store["count"]}"
-puts "id: #{Machine.unique_id.size} digits"

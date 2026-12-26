@@ -1,19 +1,15 @@
 # The Ruby side of the pulse_counter package over
-# test/host/stubs/pulse_counter_stub.c, which has four slots.
+# packages/pulse_counter/ports/host/pulse_counter.c, which has four counters.
 require "pulse_counter"
 require_relative "support/assert"
 
 module PulseCounterStub
   ffi_func :stub_pulse_counter_turn, [:int, :int], :void
-  ffi_func :stub_pulse_counter_fail_setup, [:int], :void
-  ffi_func :stub_pulse_counter_setup_arg, [:int], :int
-  ffi_func :stub_pulse_counter_closes, [], :int
+  ffi_func :stub_pulse_counter_fail_open, [], :void
+  ffi_func :stub_pulse_counter_open_arg, [:int], :int
 end
 
-PICO_ERROR_INVALID_ARG = -5
-PICO_ERROR_INSUFFICIENT_RESOURCES = -9
-
-def setup_args = (0..3).map { |i| PulseCounterStub.stub_pulse_counter_setup_arg(i) }
+def setup_args = (0..3).map { |i| PulseCounterStub.stub_pulse_counter_open_arg(i) }
 
 test("setup passes the pins, a 1000 ns glitch filter and the pull-ups by default") do
   counter = PulseCounter.new(5, 6)
@@ -23,32 +19,16 @@ test("setup passes the pins, a 1000 ns glitch filter and the pull-ups by default
   assert_equal [7, 8, 0, 0], setup_args
 end
 
-test("a refused setup raises ArgumentError and gives the slot back") do
-  closes = PulseCounterStub.stub_pulse_counter_closes
-  PulseCounterStub.stub_pulse_counter_fail_setup(PICO_ERROR_INVALID_ARG)
-  message = assert_raises(ArgumentError) { PulseCounter.new(99, 98) }
-  assert_equal "PulseCounter(GPIO99, GPIO98): setup failed (PICO_ERROR_INVALID_ARG)", message
-  assert_equal closes + 1, PulseCounterStub.stub_pulse_counter_closes
-end
-
-test("pins that are not side by side are refused, and the slot given back") do
-  closes = PulseCounterStub.stub_pulse_counter_closes
+test("a refused counter raises ArgumentError with the C side's reason") do
+  PulseCounterStub.stub_pulse_counter_fail_open
   message = assert_raises(ArgumentError) { PulseCounter.new(5, 7) }
   assert_equal "PulseCounter(GPIO5, GPIO7): the pins must be side by side", message
-  assert_raises(ArgumentError) { PulseCounter.new(5, 5) }
-  assert_equal closes + 2, PulseCounterStub.stub_pulse_counter_closes
 end
 
-test("running out of state machines says so") do
-  PulseCounterStub.stub_pulse_counter_fail_setup(PICO_ERROR_INSUFFICIENT_RESOURCES)
-  message = assert_raises(ArgumentError) { PulseCounter.new(1, 2) }
-  assert_equal "PulseCounter(GPIO1, GPIO2): every PIO state machine is taken", message
-end
-
-test("count follows the slot, signed, and clear sets it back to 0") do
+test("count follows the counter, signed, and clear sets it back to 0") do
   counter = PulseCounter.new(1, 2)
   assert_equal 0, counter.count
-  # the first test holds slots 0 and 1; the refused setups gave theirs back
+  # the first test holds counters 0 and 1
   PulseCounterStub.stub_pulse_counter_turn(2, 25_000)
   assert_equal 25_000, counter.count
   PulseCounterStub.stub_pulse_counter_turn(2, -30_000)
@@ -57,10 +37,10 @@ test("count follows the slot, signed, and clear sets it back to 0") do
   assert_equal 0, counter.count
 end
 
-test("a counter past the last slot raises ArgumentError") do
+test("a counter past the last raises ArgumentError") do
   PulseCounter.new(3, 4)
   message = assert_raises(ArgumentError) { PulseCounter.new(9, 10) }
-  assert_equal "PulseCounter: too many counters", message
+  assert_equal "PulseCounter(GPIO9, GPIO10): every counter is taken", message
 end
 
 finish

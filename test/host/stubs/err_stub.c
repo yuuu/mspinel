@@ -1,5 +1,21 @@
-/* mspinel_err_name for the host: the names of the codes the stubs answer. */
+/* mspinel_err.h for the host: the names of the codes the stubs answer, and
+   the text of the last failure. */
+#include <stdarg.h>
+#include <stdio.h>
+#include "mspinel_err.h"
 #include "stub.h"
+
+static char reason[96];
+
+int mspinel_fail(int code, const char *format, ...) {
+  va_list args;
+  va_start(args, format);
+  vsnprintf(reason, sizeof reason, format, args);
+  va_end(args);
+  return code;
+}
+
+const char *mspinel_reason(void) { return reason; }
 
 const char *mspinel_err_name(int err) {
   switch (err) {

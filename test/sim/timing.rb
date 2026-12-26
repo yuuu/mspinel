@@ -18,3 +18,4 @@ begin
 rescue ArgumentError => e
   puts "ArgumentError: #{e.message}"
 end
+puts "id: #{Machine.unique_id.size} digits"

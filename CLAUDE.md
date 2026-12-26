@@ -53,15 +53,15 @@ belongs in both. Usage is in README.md.
     calls; `sockets.c` lwIP under the socket calls; `radio.c` the CYW43
     driver's start; `err.c` the names of the SDK's error codes.
   - `config/`: `FreeRTOSConfig.h`, `lwipopts.h`.
-- `ports/esp-idf/`: the ESP32-S3, with gpio, i2c, spi, uart, pwm, machine
-  and task alone so far.
+- `ports/esp-idf/`: the ESP32-S3, with every package but led, network and
+  net/mqtt so far.
   `port/` is espinel's (its commit 7919890) but for `os.c`. `rake esp:build`
   and `rake esp:test` run in the image espinel's `rake image` builds.
 - `packages/<name>/`: `require "<name>"`. `<name>.rb` is every port's: what
   differs between chips it asks the C side, and it never branches on one.
   `include/mspinel_<name>.h` is the contract, `ports/<sdk>/` its C for one
   SDK (`ports/host/` for the host tests), and C beside the `.rb` is
-  everyone's. gpio, i2c, spi, uart, pwm and machine are so; the rest have the RP2350's C in
+  everyone's. led and network have the RP2350's C in
   `ports/pico-sdk/` and no contract yet. `tools/ffi_lint.rb` holds the Ruby
   to the contract. Their C is linked once and called
   by every VM, so it names none of Spinel's globals, and what it keeps for

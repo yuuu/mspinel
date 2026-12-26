@@ -1,0 +1,19 @@
+nil
+"hello, flash"
+"overwritten"
+"overwritten"
+nil
+deleting twice is fine
+ArgumentError: Preferences key too long (15 bytes at most): a_key_much_too_long
+ArgumentError: Preferences namespace too long (15 bytes at most): a_namespace_too_long
+ArgumentError: Preferences key too long (15 bytes at most): かきくけこさ
+ArgumentError: Preferences key is empty
+"日本語"
+"39:.."
+"from before"
+1023
+IOError: Preferences: writing longest failed: the value is 1024 bytes long (1023 at most)
+"y"
+full: true
+none lost: true, from before
+"room again"

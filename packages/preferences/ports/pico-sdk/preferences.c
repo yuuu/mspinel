@@ -1,4 +1,4 @@
-/* The C half of preferences.rb: the log of prefs_log.c in the flash, 32 KB
+/* mspinel_preferences.h on the RP2350: the log of prefs_log.c in the flash, 32 KB
    that end one sector before the flash does. The last sector is left alone:
    the block RP2350-E10 has picotool put in a UF2 is written there, and so
    erases it with every flashing.
@@ -6,7 +6,6 @@
    Programming or erasing takes the flash away from both cores, whose code
    runs from it, for as long as it lasts (a sector's erase, about 50 ms):
    the SDK's flash_safe_execute stops the other core meanwhile. */
-#include <string.h>
 #include "pico.h"
 #include "hardware/flash.h"
 #include "hardware/regs/addressmap.h"
@@ -16,7 +15,10 @@
 #include "task.h"
 #include "prefs_log.h"
 #include "mspinel_err.h"
-#include "mspinel_vm.h"
+#include "mspinel_preferences.h"
+
+_Static_assert(PREFS_NAME_MAX == MSPINEL_PREFS_NAME_MAX && PREFS_VALUE_MAX == MSPINEL_PREFS_VALUE_MAX,
+               "the log keeps what the contract promises");
 
 #define PREFS_START (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE - PREFS_SIZE)
 #define LOCKOUT_MS  1000
@@ -62,73 +64,39 @@ int prefs_flash_program(uint32_t offset, const uint8_t page[PREFS_PAGE]) {
 
 const uint8_t *prefs_flash(void) { return (const uint8_t *)XIP_BASE + PREFS_START; }
 
-/* What a program keeps between calls (mspinel_vm_local): two VMs may read
-   at once, so neither the value nor the status can be a static */
-typedef struct {
-  int status; /* the last get_str's, for mspinel_prefs_status */
-  char value[PREFS_VALUE_MAX + 1];
-} prefs_local;
-
-static prefs_local *local(void) {
-  static const char key;
-  return mspinel_vm_local(&key, sizeof(prefs_local), NULL);
-}
-
-static int code(int rc) {
+static int result(int rc) {
   switch (rc) {
-  case PREFS_OK: return PICO_OK;
-  case PREFS_NOT_FOUND: return PICO_ERROR_NOT_FOUND;
-  case PREFS_FULL: return PICO_ERROR_INSUFFICIENT_RESOURCES;
-  default: return PICO_ERROR_IO;
+  case PREFS_OK: return 0;
+  case PREFS_NOT_FOUND: return MSPINEL_PREFS_NOT_FOUND;
+  case PREFS_FULL: return mspinel_fail(PICO_ERROR_INSUFFICIENT_RESOURCES, "the 16 KB for them are full");
+  default: return mspinel_fail(PICO_ERROR_IO, "the flash could not be written");
   }
 }
 
-/* PICO_ERROR_NOT_PERMITTED when the firmware reaches into the log's flash */
 int mspinel_prefs_init(void) {
-  if ((uintptr_t)__flash_binary_end > XIP_BASE + PREFS_START) return PICO_ERROR_NOT_PERMITTED;
-  if (lock) return PICO_OK;
+  if ((uintptr_t)__flash_binary_end > XIP_BASE + PREFS_START)
+    return mspinel_fail(PICO_ERROR_NOT_PERMITTED, "the firmware reaches into their place in the flash");
+  if (lock) return 0;
   SemaphoreHandle_t made = xSemaphoreCreateMutex();
-  if (!made) return PICO_ERROR_INSUFFICIENT_RESOURCES;
+  if (!made) return mspinel_fail(PICO_ERROR_INSUFFICIENT_RESOURCES, "out of memory");
   taskENTER_CRITICAL();
   bool first = !lock;
   if (first) lock = made;
   taskEXIT_CRITICAL();
   if (!first) vSemaphoreDelete(made);
-  return PICO_OK;
+  return 0;
 }
 
-/* What the last mspinel_prefs_get_str found: PICO_OK,
-   PICO_ERROR_NOT_FOUND or another error. Read it right after the call,
-   from the same VM. */
-int mspinel_prefs_status(void) {
-  prefs_local *l = local();
-  return l ? l->status : PICO_ERROR_INSUFFICIENT_RESOURCES;
-}
-
-int mspinel_prefs_not_found(void) { return PICO_ERROR_NOT_FOUND; }
-
-/* The value of key in namespace ns, "" when there is none
-   (mspinel_prefs_status tells) */
-const char *mspinel_prefs_get_str(const char *ns, const char *key) {
-  prefs_local *l = local();
-  if (!l) return "";
+int mspinel_prefs_read(const char *ns, const char *key, char *value) {
   xSemaphoreTake(lock, portMAX_DELAY);
-  l->status = code(prefs_get(ns, key, l->value));
+  int rc = prefs_get(ns, key, value);
   xSemaphoreGive(lock);
-  return l->value;
+  return result(rc);
 }
 
-static int set(const char *ns, const char *key, const char *value) {
+int mspinel_prefs_write(const char *ns, const char *key, const char *value) {
   xSemaphoreTake(lock, portMAX_DELAY);
-  int rc = code(prefs_set(ns, key, value));
+  int rc = prefs_set(ns, key, value);
   xSemaphoreGive(lock);
-  return rc;
+  return result(rc);
 }
-
-int mspinel_prefs_set_str(const char *ns, const char *key, const char *value) {
-  if (strlen(value) > PREFS_VALUE_MAX) return PICO_ERROR_INVALID_ARG;
-  return set(ns, key, value);
-}
-
-/* PICO_OK also when there was no such key */
-int mspinel_prefs_erase(const char *ns, const char *key) { return set(ns, key, NULL); }

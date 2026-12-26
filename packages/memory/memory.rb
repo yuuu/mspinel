@@ -6,9 +6,19 @@
 #   stack [##------------------]   2.4K /  32.0K used, peak 7.1K, SystemStackError at 26.0K
 #   gc    40.1K counted, next collection at 72.0K, 12 collections (2 full)
 #
-# The C half is memory.c in this package.
-module PicoMemory
-  ffi_func :mspinel_mem_heap, [:int], :size_t
+# With PSRAM a line "psram" after the heap's, which counts it in, tells how
+# much of it is used. The C half is memory.c and each port's
+# (include/mspinel_memory.h, ports/).
+module MspinelMemory
+  ffi_const :MSPINEL_MEM_ALL, 0
+  ffi_const :MSPINEL_MEM_INTERNAL, 1
+  ffi_const :MSPINEL_MEM_SPIRAM, 2
+  ffi_const :MSPINEL_MEM_TOTAL, 0
+  ffi_const :MSPINEL_MEM_FREE, 1
+  ffi_const :MSPINEL_MEM_USED, 2
+  ffi_const :MSPINEL_MEM_LARGEST_FREE, 3
+  ffi_const :MSPINEL_MEM_MINIMUM_FREE, 4
+  ffi_func :mspinel_mem_heap, [:int, :int], :size_t
   ffi_func :mspinel_mem_stack_size, [], :size_t
   ffi_func :mspinel_mem_stack_used, [], :size_t
   ffi_func :mspinel_mem_stack_peak, [], :size_t
@@ -20,16 +30,26 @@ module PicoMemory
 end
 
 module Memory
-  # The heap malloc draws on, one for every program: the RAM the firmware's
-  # data leaves. minimum_free is the least there has been free since boot.
-  #: () -> Hash[Symbol, Integer]
-  def self.heap
+  REGIONS = {
+    all: MspinelMemory::MSPINEL_MEM_ALL,
+    internal: MspinelMemory::MSPINEL_MEM_INTERNAL,
+    spiram: MspinelMemory::MSPINEL_MEM_SPIRAM
+  }
+
+  # The heap malloc draws on, one for every program: region :all (the RAM
+  # the firmware's data leaves, and PSRAM, when there is PSRAM), :internal
+  # or :spiram (all 0 without any). minimum_free is the least there has been
+  # free since boot.
+  #: (?Symbol) -> Hash[Symbol, Integer]
+  def self.heap(region = :all)
+    r = REGIONS[region]
+    raise ArgumentError, "unknown region: #{region.inspect} (:all, :internal or :spiram)" if r.nil?
     {
-      total: PicoMemory.mspinel_mem_heap(0),
-      used: PicoMemory.mspinel_mem_heap(2),
-      free: PicoMemory.mspinel_mem_heap(1),
-      largest_free_block: PicoMemory.mspinel_mem_heap(3),
-      minimum_free: PicoMemory.mspinel_mem_heap(4)
+      total: MspinelMemory.mspinel_mem_heap(r, MspinelMemory::MSPINEL_MEM_TOTAL),
+      used: MspinelMemory.mspinel_mem_heap(r, MspinelMemory::MSPINEL_MEM_USED),
+      free: MspinelMemory.mspinel_mem_heap(r, MspinelMemory::MSPINEL_MEM_FREE),
+      largest_free_block: MspinelMemory.mspinel_mem_heap(r, MspinelMemory::MSPINEL_MEM_LARGEST_FREE),
+      minimum_free: MspinelMemory.mspinel_mem_heap(r, MspinelMemory::MSPINEL_MEM_MINIMUM_FREE)
     }
   end
 
@@ -38,12 +58,12 @@ module Memory
   # SystemStackError (free is what is left before it).
   #: () -> Hash[Symbol, Integer]
   def self.stack
-    used = PicoMemory.mspinel_mem_stack_used
-    limit = PicoMemory.mspinel_mem_stack_limit
+    used = MspinelMemory.mspinel_mem_stack_used
+    limit = MspinelMemory.mspinel_mem_stack_limit
     {
-      size: PicoMemory.mspinel_mem_stack_size,
+      size: MspinelMemory.mspinel_mem_stack_size,
       used: used,
-      peak: PicoMemory.mspinel_mem_stack_peak,
+      peak: MspinelMemory.mspinel_mem_stack_peak,
       limit: limit,
       free: limit > used ? limit - used : 0
     }
@@ -55,10 +75,10 @@ module Memory
   #: () -> Hash[Symbol, Integer]
   def self.gc
     {
-      bytes: PicoMemory.mspinel_mem_gc_bytes,
-      threshold: PicoMemory.mspinel_mem_gc_threshold,
-      count: PicoMemory.mspinel_mem_gc_count,
-      full_count: PicoMemory.mspinel_mem_gc_full_count
+      bytes: MspinelMemory.mspinel_mem_gc_bytes,
+      threshold: MspinelMemory.mspinel_mem_gc_threshold,
+      count: MspinelMemory.mspinel_mem_gc_count,
+      full_count: MspinelMemory.mspinel_mem_gc_full_count
     }
   end
 
@@ -66,17 +86,16 @@ module Memory
   # stack are
   #: () -> String
   def self.report
-    h = heap
+    psram = heap(:spiram)
+    heap_lines = heap_line("heap ", heap)
+    heap_lines += "\n" + heap_line("psram", psram) if psram[:total] > 0
     s = stack
     g = gc
-    heap_line = "heap  #{bar(h[:used], h[:total])} #{kb(h[:used])} / #{kb(h[:total])} used, " \
-                "#{kb(h[:free])} free (largest block #{kb(h[:largest_free_block])}, " \
-                "least free #{kb(h[:minimum_free])})"
     stack_line = "stack #{bar(s[:used], s[:size])} #{kb(s[:used])} / #{kb(s[:size])} used, " \
                  "peak #{kb(s[:peak])}, SystemStackError at #{kb(s[:limit])}"
     gc_line = "gc    #{kb(g[:bytes])} counted, next collection at #{kb(g[:threshold])}, " \
               "#{g[:count]} collections (#{g[:full_count]} full)"
-    "#{heap_line}\n#{stack_line}\n#{gc_line}"
+    "#{heap_lines}\n#{stack_line}\n#{gc_line}"
   end
 
   # One line, for printing in a loop
@@ -85,7 +104,13 @@ module Memory
     h = heap
     s = stack
     "heap #{kb(h[:used])}/#{kb(h[:total])} (largest free #{kb(h[:largest_free_block])}) " \
-      "stack #{kb(s[:used])}/#{kb(s[:size])} (peak #{kb(s[:peak])}) gc #{PicoMemory.mspinel_mem_gc_count}"
+      "stack #{kb(s[:used])}/#{kb(s[:size])} (peak #{kb(s[:peak])}) gc #{MspinelMemory.mspinel_mem_gc_count}"
+  end
+
+  def self.heap_line(name, h)
+    "#{name} #{bar(h[:used], h[:total])} #{kb(h[:used])} / #{kb(h[:total])} used, " \
+      "#{kb(h[:free])} free (largest block #{kb(h[:largest_free_block])}, " \
+      "least free #{kb(h[:minimum_free])})"
   end
 
   # bytes as kilobytes, one decimal, right-aligned in 6 columns

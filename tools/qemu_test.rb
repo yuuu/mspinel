@@ -9,10 +9,14 @@
 # built in one of a few directories under build-test/ and run as soon as it
 # is built. A test passes when the program exits with 0 (or the status a line
 # "# exit: <n>" names) and its output equals the snapshot, less ESP-IDF's
-# log lines and the ones tasks end with.
+# log lines and the ones tasks end with. Of a program that restarts the chip
+# the last run counts.
 require "etc"
 require "fileutils"
 require "open3"
+
+# whatever the locale: the container has none
+Encoding.default_external = Encoding::UTF_8
 
 PROJECT = File.expand_path("..", __dir__)
 PORT = File.join(PROJECT, "ports", "esp-idf")
@@ -64,8 +68,8 @@ def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 def run(entry, image)
   efuse = "#{image}.efuse"
   File.binwrite(efuse, EFUSE)
-  text = +""
-  Open3.popen2e("qemu-system-xtensa", "-M", "esp32s3", "-m", "8M", "-nographic", "-no-reboot",
+  text = String.new(encoding: Encoding::BINARY)
+  Open3.popen2e("qemu-system-xtensa", "-M", "esp32s3", "-m", "8M", "-nographic",
                 "-drive", "file=#{image},if=mtd,format=raw", "-drive", "file=#{efuse},if=none,format=raw,id=efuse",
                 "-global", "driver=nvram.esp32s3.efuse,property=drive,value=efuse",
                 "-global", "driver=timer.esp32s3.timg,property=wdt_disable,value=true",
@@ -78,12 +82,12 @@ def run(entry, image)
       chunk = out.read_nonblock(4096, exception: false)
       break if chunk.nil?
 
-      text << chunk unless chunk == :wait_readable
+      text << chunk.b unless chunk == :wait_readable
       break if text.delete("\r").match?(Regexp.union(END_RE, CRASH_RE))
     end
     Process.kill("KILL", wait.pid)
   end
-  text = text.gsub("\r\n", "\n")
+  text = text.force_encoding(Encoding::UTF_8).scrub.gsub("\r\n", "\n")
   File.write(File.join(LOG_DIR, "#{name_of(entry)}.log"), text)
   text
 end
@@ -93,7 +97,7 @@ def check(entry, image, regen)
   text = run(entry, image)
   return [false, "it crashed\n#{text.lines.last(20).join}"] if text.match?(CRASH_RE)
 
-  start = text.index(BEGIN_MARKER) or return [false, "it never started\n#{text.lines.last(20).join}"]
+  start = text.rindex(BEGIN_MARKER) or return [false, "it never started\n#{text.lines.last(20).join}"]
   body = text[(start + BEGIN_MARKER.size)..].gsub(LOG_LINE_RE, "").gsub(TASK_END_RE, "")
   m = END_RE.match(body) or return [false, "it did not end in time\n#{body}"]
   output = body[0...m.begin(0)]
