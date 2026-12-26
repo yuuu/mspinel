@@ -112,7 +112,27 @@ void exit(int status) {
    other allocation, it does not) and ends the program (sp_oom_die). Here a
    failure asks every VM, this one too, to collect at its next allocation
    (mspinel_task_pressure, vms.c), and tries again for a while before it
-   fails. */
+   fails.
+
+   That can come too late: a VM that waits for another allocates nothing, so
+   it does not collect. So every VM is asked early too, once the heap is
+   down to the GC's reserve: what a collection planned when there was more
+   room (before Wi-Fi came up, say), and what the collector does not count
+   (a socket's read buffer), would use up the rest first. The heap is
+   looked at once per VM_ALLOC_STEP a VM takes: one that is full of live
+   data would otherwise be collected at every allocation. */
+
+#define GC_RESERVE    (32 * 1024)  /* never budgeted: payloads, drivers */
+#define VM_ALLOC_STEP (4 * 1024)
+
+static size_t alloc_since;   /* taken since the last look at the heap */
+
+static void note_alloc(size_t n) {
+  alloc_since += n;
+  if (alloc_since < VM_ALLOC_STEP) return;
+  alloc_since = 0;
+  if (mspinel_os_heap_free_size() < GC_RESERVE) mspinel_task_pressure();
+}
 
 /* how long a failed allocation is tried again, while the other VMs
    collect, before it fails */
@@ -131,13 +151,17 @@ static void *alloc_again(void *ptr, size_t n) {
 
 void *malloc(size_t n) {
   void *p = mspinel_os_malloc(n);
-  return p || n == 0 ? p : alloc_again(NULL, n);
+  if (!p && n) p = alloc_again(NULL, n);
+  note_alloc(n);
+  return p;
 }
 
 void *realloc(void *ptr, size_t n) {
   if (!ptr) return malloc(n);
   void *p = mspinel_os_realloc(ptr, n);
-  return p || n == 0 ? p : alloc_again(ptr, n);
+  if (!p && n) p = alloc_again(ptr, n);
+  note_alloc(n);
+  return p;
 }
 
 void *calloc(size_t count, size_t size) {
@@ -167,9 +191,8 @@ void *calloc(size_t count, size_t size) {
    It runs on the VM's thread before spinel_main, after Spinel's
    constructors have installed the retune hook it wraps. */
 
-#define GC_FLOOR   (32 * 1024)  /* collect after this much at least */
-#define GC_RESERVE (32 * 1024)  /* never budgeted: payloads, drivers */
-#define GC_SHARE   75           /* percent of the rest */
+#define GC_FLOOR (32 * 1024)  /* collect after this much at least */
+#define GC_SHARE 75           /* percent of the rest */
 
 static void gc_retune(size_t before) {
   sp_gc_retune_object(before);
