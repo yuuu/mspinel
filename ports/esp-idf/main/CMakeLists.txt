@@ -1,5 +1,6 @@
 # The firmware: main.c, the Ruby programs' VMs and the packages' C
-set(MAIN_REQUIRES spinel esp_driver_gpio esp_driver_uart esp_driver_i2c esp_driver_ledc)
+set(MAIN_REQUIRES spinel esp_driver_gpio esp_driver_uart esp_driver_i2c esp_driver_ledc
+    esp_driver_spi esp_hw_support esp_system)
 if(CMAKE_BUILD_EARLY_EXPANSION)
   idf_component_register(PRIV_REQUIRES ${MAIN_REQUIRES})
   return()

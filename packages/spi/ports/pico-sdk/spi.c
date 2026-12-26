@@ -1,5 +1,4 @@
-/* The SDK's SPI controller (hardware/spi.h, the PL022) behind plain-int
-   functions, so the Ruby side binds them with ffi_func. The PL022 raises
+/* mspinel_spi.h on the Pico SDK (hardware/spi.h, the PL022). It raises
    its own chip select between bytes in modes 0 and 2 and knows no LSB
    first: the chip select is a GPIO driven here, held for the whole
    transfer, and the bits are turned around in software. */
@@ -9,7 +8,7 @@
 #include "hardware/spi.h"
 #include "FreeRTOS.h"
 #include "semphr.h"
-#include "mspinel_err.h"
+#include "mspinel_spi.h"
 
 static struct {
   SemaphoreHandle_t lock; /* made by the first open, and kept */
@@ -21,20 +20,23 @@ static bool valid(int unit) { return unit >= 0 && unit < NUM_SPIS; }
 static bool valid_pin(int pin) { return pin >= 0 && pin < NUM_BANK0_GPIOS; }
 static spi_inst_t *inst(int unit) { return SPI_INSTANCE(unit); }
 
-int mspinel_spi_unit_count(void) { return NUM_SPIS; }
-
 /* The unit whose SCK is on sck, or -1. Each eight pins are a unit's, and
    of each four the third is SCK, the fourth TX (COPI), the first RX
    (CIPO). */
-int mspinel_spi_unit_of(int sck) { return valid_pin(sck) && (sck & 3) == 2 ? (sck >> 3) & 1 : -1; }
+static int wired_unit(int sck) { return valid_pin(sck) && (sck & 3) == 2 ? (sck >> 3) & 1 : -1; }
+
+int mspinel_spi_unit_for(int unit, int sck) {
+  if (unit != MSPINEL_SPI_ANY_UNIT && !valid(unit)) return MSPINEL_SPI_NO_UNIT;
+  int w = wired_unit(sck);
+  return w < 0 || (unit != MSPINEL_SPI_ANY_UNIT && unit != w) ? MSPINEL_SPI_BAD_PIN : w;
+}
 
 static bool wired(int unit, int pin, int function) {
   return pin < 0 || (valid_pin(pin) && (pin & 3) == function && ((pin >> 3) & 1) == unit);
 }
 
-/* The unit on SCK, COPI and CIPO; a data pin below 0 is not used. */
 int mspinel_spi_open(int unit, int sck, int copi, int cipo) {
-  if (!valid(unit) || mspinel_spi_unit_of(sck) != unit) return PICO_ERROR_INVALID_ARG;
+  if (!valid(unit) || wired_unit(sck) != unit) return PICO_ERROR_INVALID_ARG;
   if (!wired(unit, copi, 3) || !wired(unit, cipo, 0)) return PICO_ERROR_INVALID_ARG;
   if (!units[unit].lock) {
     SemaphoreHandle_t lock = xSemaphoreCreateMutex();
@@ -57,9 +59,6 @@ int mspinel_spi_open(int unit, int sck, int copi, int cipo) {
   return PICO_OK;
 }
 
-/* The device: clock in Hz (the nearest below that the divider makes), SPI
-   mode 0 to 3, bit order, and the chip select driven low for each transfer
-   (any pin; below 0: none). */
 int mspinel_spi_device(int unit, int frequency, int mode, int lsb_first, int cs) {
   if (!valid(unit) || !units[unit].opened || mode < 0 || mode > 3) return PICO_ERROR_INVALID_ARG;
   /* the divider goes from 2 to 65024 */
@@ -87,8 +86,6 @@ static uint8_t reversed(uint8_t b) {
   return (uint8_t)(r >> 24);
 }
 
-/* Clocks out the len bytes of tx while clocking len bytes into rx (NULL:
-   the bytes read are dropped). */
 int mspinel_spi_transfer(int unit, const char *tx, void *rx, int len) {
   if (!valid(unit) || !units[unit].configured || len < 0) return PICO_ERROR_INVALID_ARG;
   xSemaphoreTake(units[unit].lock, portMAX_DELAY);

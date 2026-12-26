@@ -1,0 +1,12 @@
+SPI's default unit: 2
+the other: 3
+wrote 5
+waiting: 0, a line: false
+ArgumentError: SPI0: no such unit
+ArgumentError: SPI4: no such unit
+ArgumentError: SPI2: setup failed (ESP_ERR_INVALID_ARG)
+ArgumentError: SPI2: setup failed (ESP_ERR_INVALID_ARG)
+ArgumentError: SPI3: setup failed (ESP_ERR_INVALID_ARG)
+ArgumentError: UART3: no such unit
+ArgumentError: UART1: setting the pins failed (ESP_FAIL)
+ArgumentError: UART1: setup failed (ESP_ERR_INVALID_ARG)

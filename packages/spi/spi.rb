@@ -2,10 +2,13 @@
 # peripheral interface guide
 # (github.com/mruby/microcontroller-peripheral-interface-guide): full-duplex
 # transfers in 8-bit units. The guide leaves the chip select to GPIO; here
-# cs_pin: also has any pin driven low for each read, write or transfer. The C half is spi.c in this package.
-module PicoSPI
-  ffi_func :mspinel_spi_unit_count, [], :int
-  ffi_func :mspinel_spi_unit_of, [:int], :int
+# cs_pin: also has any pin driven low for each read, write or transfer. The
+# C half is each port's (include/mspinel_spi.h, ports/).
+module MspinelSPI
+  ffi_const :MSPINEL_SPI_ANY_UNIT, -1
+  ffi_const :MSPINEL_SPI_NO_UNIT, -1
+  ffi_const :MSPINEL_SPI_BAD_PIN, -2
+  ffi_func :mspinel_spi_unit_for, [:int, :int], :int
   ffi_func :mspinel_spi_open, [:int, :int, :int, :int], :int
   ffi_func :mspinel_spi_device, [:int, :int, :int, :int, :int], :int
   ffi_func :mspinel_spi_transfer, [:int, :str, :ptr, :int], :int
@@ -19,26 +22,27 @@ class SPI
   attr_reader :unit #: Integer
 
   # SPI.new(sck_pin: 18, copi_pin: 19, cipo_pin: 16) at 1 MHz, mode 0, MSB
-  # first. The chip wires each unit to pins of its own: GPIO0-7 and 16-23
-  # are unit 0's, GPIO8-15 and 24-29 unit 1's, and of each four the first
-  # is CIPO (RX), the third SCK and the fourth COPI (TX). So sck_pin tells
-  # the unit, which may be left out. A data pin left out is not used (no
-  # cipo_pin for a device that is only written to).
+  # first. The unit may be left out: where the chip wires each unit to pins
+  # of its own sck_pin tells it, and elsewhere it is the first. On an RP2350
+  # GPIO0-7 and 16-23 are unit 0's, GPIO8-15 and 24-29 unit 1's, and of each
+  # four the first is CIPO (RX), the third SCK and the fourth COPI (TX). An
+  # ESP32 takes any pins, and its units are 2 and 3, SPI2 and SPI3 (an
+  # ESP32-C3 has SPI2 only). A data pin left out is not used (no cipo_pin
+  # for a device that is only written to).
   #: (?Integer?, ?unit: Integer?, ?frequency: Integer, ?mode: Integer, ?first_bit: Integer,
   #   ?sck_pin: Integer?, ?copi_pin: Integer?, ?cipo_pin: Integer?, ?cs_pin: Integer?) -> void
   def initialize(id = nil, unit: nil, frequency: 1_000_000, mode: 0,
                  first_bit: MSB_FIRST, sck_pin: nil, copi_pin: nil,
                  cipo_pin: nil, cs_pin: nil)
     raise ArgumentError, "SPI: sck_pin is required" if sck_pin.nil?
-    wired = PicoSPI.mspinel_spi_unit_of(sck_pin)
-    @unit = unit || id || wired
-    if @unit >= PicoSPI.mspinel_spi_unit_count || (@unit < 0 && wired >= 0)
-      raise ArgumentError, "SPI#{@unit}: no such unit"
+    given = unit || id
+    raise ArgumentError, "SPI#{given}: no such unit" if !given.nil? && given < 0
+    @unit = MspinelSPI.mspinel_spi_unit_for(given || MspinelSPI::MSPINEL_SPI_ANY_UNIT, sck_pin)
+    raise ArgumentError, "SPI#{given}: no such unit" if @unit == MspinelSPI::MSPINEL_SPI_NO_UNIT
+    if @unit == MspinelSPI::MSPINEL_SPI_BAD_PIN
+      raise ArgumentError, "SPI: GPIO#{sck_pin} is not #{given.nil? ? "an" : "unit #{given}'s"} SCK"
     end
-    if wired < 0 || wired != @unit
-      raise ArgumentError, "SPI: GPIO#{sck_pin} is not #{@unit < 0 ? "an" : "unit #{@unit}'s"} SCK"
-    end
-    check(PicoSPI.mspinel_spi_open(@unit, sck_pin, copi_pin || -1, cipo_pin || -1), "setup")
+    check(MspinelSPI.mspinel_spi_open(@unit, sck_pin, copi_pin || -1, cipo_pin || -1), "setup")
     configure(frequency, mode, first_bit, cs_pin || -1)
   end
 
@@ -80,12 +84,12 @@ class SPI
 
   def check(err, what)
     return if err == 0
-    raise ArgumentError, "SPI#{@unit}: #{what} failed (#{PicoSPI.mspinel_err_name(err)})"
+    raise ArgumentError, "SPI#{@unit}: #{what} failed (#{MspinelSPI.mspinel_err_name(err)})"
   end
 
   # The settings are kept once the C side has taken them.
   def configure(frequency, mode, first_bit, cs_pin)
-    check(PicoSPI.mspinel_spi_device(@unit, frequency, mode, first_bit == LSB_FIRST ? 1 : 0, cs_pin),
+    check(MspinelSPI.mspinel_spi_device(@unit, frequency, mode, first_bit == LSB_FIRST ? 1 : 0, cs_pin),
           "setup")
     @frequency = frequency
     @mode = mode
@@ -98,11 +102,11 @@ class SPI
     return "".b if len == 0
     if keep
       buf = IO::Buffer.new(len)
-      err = PicoSPI.mspinel_spi_transfer(@unit, data, buf, len)
+      err = MspinelSPI.mspinel_spi_transfer(@unit, data, buf, len)
     else
-      err = PicoSPI.mspinel_spi_transfer(@unit, data, nil, len)
+      err = MspinelSPI.mspinel_spi_transfer(@unit, data, nil, len)
     end
-    raise IOError, "SPI#{@unit}: transfer failed (#{PicoSPI.mspinel_err_name(err)})" if err != 0
+    raise IOError, "SPI#{@unit}: transfer failed (#{MspinelSPI.mspinel_err_name(err)})" if err != 0
     keep ? buf.get_string(0, len) : "".b
   end
 

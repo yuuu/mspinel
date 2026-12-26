@@ -1,4 +1,4 @@
-# The Ruby side of the spi package over test/host/stubs/spi_stub.c: what it
+# The Ruby side of the spi package over packages/spi/ports/host/spi.c: what it
 # hands the C functions, and how their errors surface.
 require "spi"
 require_relative "support/assert"

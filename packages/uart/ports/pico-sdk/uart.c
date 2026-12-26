@@ -1,8 +1,6 @@
-/* The SDK's UART (hardware/uart.h) behind plain-int functions, so the Ruby
-   side binds them with ffi_func. What comes in is taken off the 32-byte
-   FIFO by an interrupt into a buffer of 1 KB a unit, on which a read
-   sleeps. Parity and flow control arrive as the package's own codes
-   (UART::NONE and the rest in uart.rb). */
+/* mspinel_uart.h on the Pico SDK (hardware/uart.h). What comes in is taken
+   off the 32-byte FIFO by an interrupt into a buffer of 1 KB a unit, on
+   which a read sleeps. */
 #include <time.h>
 #include "pico.h"
 #include "hardware/gpio.h"
@@ -11,10 +9,7 @@
 #include "FreeRTOS.h"
 #include "stream_buffer.h"
 #include "task.h"
-#include "mspinel_err.h"
-
-/* the codes of uart.rb's UART::NONE, EVEN, ODD and RTSCTS */
-enum { NONE = 0, EVEN = 1, ODD = 2, RTSCTS = 3 };
+#include "mspinel_uart.h"
 
 #define RX_BUFFER 1024
 
@@ -37,8 +32,7 @@ static void on_receive(int unit) {
 static void on_receive0(void) { on_receive(0); }
 static void on_receive1(void) { on_receive(1); }
 
-/* Sets the unit up unless it is already, with its receive buffer. The
-   console's (unit 0) goes on printing; what comes in goes to the buffer
+/* The console (unit 0) goes on printing; what comes in goes to the buffer
    from now on, and no longer to $stdin. */
 int mspinel_uart_open(int unit) {
   if (!valid(unit)) return PICO_ERROR_INVALID_ARG;
@@ -56,15 +50,16 @@ int mspinel_uart_open(int unit) {
 int mspinel_uart_config(int unit, int baudrate, int data_bits, int stop_bits, int parity, int flow_control) {
   if (!opened(unit) || baudrate <= 0) return PICO_ERROR_INVALID_ARG;
   if (data_bits < 5 || data_bits > 8 || stop_bits < 1 || stop_bits > 2) return PICO_ERROR_INVALID_ARG;
-  if (parity != NONE && parity != EVEN && parity != ODD) return PICO_ERROR_INVALID_ARG;
-  if (flow_control != NONE && flow_control != RTSCTS) return PICO_ERROR_INVALID_ARG;
+  if (parity != MSPINEL_UART_NONE && parity != MSPINEL_UART_EVEN && parity != MSPINEL_UART_ODD)
+    return PICO_ERROR_INVALID_ARG;
+  if (flow_control != MSPINEL_UART_NONE && flow_control != MSPINEL_UART_RTSCTS) return PICO_ERROR_INVALID_ARG;
   uart_tx_wait_blocking(inst(unit));
   uart_set_baudrate(inst(unit), (uint)baudrate);
   uart_set_format(inst(unit), (uint)data_bits, (uint)stop_bits,
-                  parity == EVEN      ? UART_PARITY_EVEN
-                      : parity == ODD ? UART_PARITY_ODD
-                                      : UART_PARITY_NONE);
-  uart_set_hw_flow(inst(unit), flow_control == RTSCTS, flow_control == RTSCTS);
+                  parity == MSPINEL_UART_EVEN      ? UART_PARITY_EVEN
+                      : parity == MSPINEL_UART_ODD ? UART_PARITY_ODD
+                                                   : UART_PARITY_NONE);
+  uart_set_hw_flow(inst(unit), flow_control == MSPINEL_UART_RTSCTS, flow_control == MSPINEL_UART_RTSCTS);
   return PICO_OK;
 }
 
@@ -77,7 +72,6 @@ static bool wired(int unit, int pin, int a, int b) {
   return (pin & 3) == a || (pin & 3) == b;
 }
 
-/* A pin below 0 is left as it is. */
 int mspinel_uart_set_pin(int unit, int txd, int rxd, int rts, int cts) {
   if (!opened(unit)) return PICO_ERROR_INVALID_ARG;
   if (!wired(unit, txd, 0, 2) || !wired(unit, rxd, 1, 3) || !wired(unit, cts, 2, 2) || !wired(unit, rts, 3, 3))
@@ -92,8 +86,7 @@ int mspinel_uart_set_pin(int unit, int txd, int rxd, int rts, int cts) {
   return PICO_OK;
 }
 
-/* Waits until all len bytes are in the hardware FIFO and returns len, or
-   -1. Another task runs while the FIFO is full. */
+/* Another task runs while the FIFO is full. */
 int mspinel_uart_write(int unit, const char *data, int len) {
   if (!opened(unit)) return -1;
   for (int i = 0; i < len; i++) {
@@ -103,7 +96,6 @@ int mspinel_uart_write(int unit, const char *data, int len) {
   return len;
 }
 
-/* Waits until len bytes have come and returns len, or -1. */
 int mspinel_uart_read(int unit, void *buf, int len) {
   if (!opened(unit)) return -1;
   for (int got = 0; got < len;)
@@ -111,10 +103,8 @@ int mspinel_uart_read(int unit, void *buf, int len) {
   return len;
 }
 
-/* the bytes the receive buffer holds, or -1 */
 int mspinel_uart_available(int unit) { return opened(unit) ? (int)xStreamBufferBytesAvailable(received[unit]) : -1; }
 
-/* Waits until everything queued has gone out on the line. */
 int mspinel_uart_flush(int unit) {
   if (!opened(unit)) return PICO_ERROR_INVALID_ARG;
   uart_tx_wait_blocking(inst(unit));
@@ -128,8 +118,6 @@ int mspinel_uart_clear_rx(int unit) {
   return PICO_OK;
 }
 
-/* A break: once everything queued has gone out, TXD is held low for the
-   given microseconds. */
 int mspinel_uart_send_break(int unit, int us) {
   if (!opened(unit) || us <= 0) return PICO_ERROR_INVALID_ARG;
   uart_tx_wait_blocking(inst(unit));

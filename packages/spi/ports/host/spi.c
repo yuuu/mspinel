@@ -1,9 +1,10 @@
-/* Host stand-in for packages/spi/spi.c: two units wired as the RP2350's.
+/* mspinel_spi.h for the host tests: two units wired as the RP2350's.
    It records the arguments of the last open and device call and the bytes
    of the last transfer, and answers each byte sent inverted, so a test can
    tell what came in from what went out. stub_spi_fail_* makes the next call
    of that kind answer an error. */
 #include <string.h>
+#include "mspinel_spi.h"
 #include "stub.h"
 
 static int open_args[4], device_args[5];
@@ -17,8 +18,11 @@ static int take(int *fail) {
   return err;
 }
 
-int mspinel_spi_unit_count(void) { return 2; }
-int mspinel_spi_unit_of(int sck) { return sck >= 0 && sck < 30 && (sck & 3) == 2 ? (sck >> 3) & 1 : -1; }
+int mspinel_spi_unit_for(int unit, int sck) {
+  if (unit > 1) return MSPINEL_SPI_NO_UNIT;
+  int wired = sck >= 0 && sck < 30 && (sck & 3) == 2 ? (sck >> 3) & 1 : -1;
+  return wired < 0 || (unit != MSPINEL_SPI_ANY_UNIT && unit != wired) ? MSPINEL_SPI_BAD_PIN : wired;
+}
 
 int mspinel_spi_open(int unit, int sck, int copi, int cipo) {
   int a[4] = { unit, sck, copi, cipo };
