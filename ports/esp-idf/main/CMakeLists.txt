@@ -7,6 +7,7 @@ if(CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 
 set(MSPINEL_PORT esp-idf)
+set(MSPINEL_BOARD xiao_esp32s3 CACHE STRING "The board: a directory of boards/")
 set(MSPINEL_MAIN "lib/main.rb" CACHE STRING "The Ruby program's entry point, absolute or relative to the repository")
 set(MSPINEL_DEPS "" CACHE STRING "The directory the project's path dependencies are in, each at <name>/, or empty")
 include(${CMAKE_CURRENT_LIST_DIR}/../../../core/cmake/programs.cmake)

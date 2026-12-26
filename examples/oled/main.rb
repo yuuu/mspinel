@@ -1,13 +1,15 @@
+require "board"
 require "i2c"
 require "machine"
 require_relative "ssd1306"
 
-# "Spinel on RP2350" on a 128x64 SSD1306 OLED: a scan line draws the title,
+# "Spinel" and the chip's name on a 128x64 SSD1306 OLED: a scan line draws the title,
 # an underline grows from the middle, the subtitle types itself, and then
 # a glint sweeps across the title while the display breathes.
 #
-# Wiring (Raspberry Pi Pico 2): the OLED's SDA to GPIO4 (pin 6), SCL
-# to GPIO5 (pin 7), VCC to 3V3 and GND to GND; the display is at 0x3C.
+# Wiring, to the board's I2C pins: the OLED's SDA to GPIO4 (pin 6) and SCL to
+# GPIO5 (pin 7) of a Pico 2, D4 and D5 of a XIAO ESP32S3; VCC to 3V3 and GND
+# to GND; the display is at 0x3C.
 #
 #   bundle exec rake flash monitor PROJECT=examples/oled
 TITLE = "Spinel"
@@ -19,7 +21,7 @@ TITLE_H = 7 * TITLE_SCALE
 
 LINE_Y = TITLE_Y + TITLE_H + 4
 
-SUB = "on RP2350"
+SUB = Board::CHIP
 SUB_SCALE = 2
 SUB_X = (SSD1306::WIDTH - SSD1306.text_width(SUB, SUB_SCALE)) / 2
 SUB_Y = LINE_Y + 5
@@ -93,7 +95,7 @@ def breathe(oled)
   end
 end
 
-i2c = I2C.new(frequency: 400_000, scl_pin: 5, sda_pin: 4)
+i2c = I2C.new(frequency: 400_000, scl_pin: Board::I2C_SCL, sda_pin: Board::I2C_SDA)
 # on a breadboard the OLED's pins point down: turn the picture over
 oled = SSD1306.new(i2c, upside_down: true)
 
@@ -101,7 +103,7 @@ scan_in(oled)
 underline(oled)
 type_in(oled, SUB, SUB_X, SUB_Y, SUB_SCALE, 0.07)
 type_in(oled, FOOT, FOOT_X, FOOT_Y, 1, 0.02)
-puts "Spinel on RP2350"
+puts "Spinel on #{Board::CHIP}"
 
 final = oled.snapshot
 loop do

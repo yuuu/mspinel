@@ -1,3 +1,4 @@
+require "board"
 require "uart"
 require "i2c"
 require_relative "ydlidar_x2"
@@ -9,11 +10,11 @@ require_relative "../oled/ssd1306"
 # right half gives the scan frequency, the points in the rotation and the
 # nearest one. The console gets a line about once a second.
 #
-# Wiring (Raspberry Pi Pico 2):
-#   X2 VCC to VBUS (pin 40), GND to GND, TX to GPIO9 (pin 12); M_CTR left open (the
-#   default speed)
-#   OLED SDA to GPIO4 (pin 6), SCL to GPIO5 (pin 7), VCC to 3V3, GND to GND; at
-#   0x3C
+# Wiring, to the board's UART and I2C pins:
+#   X2 VCC to 5V (VBUS, pin 40, of a Pico 2), GND to GND, TX to GPIO9 (pin
+#   12) of a Pico 2, D0 of a XIAO ESP32S3; M_CTR left open (the default
+#   speed)
+#   OLED as for examples/oled
 #
 #   bundle exec rake flash monitor PROJECT=examples/lidar
 RANGE_MM = 3000 # the map's edge
@@ -86,8 +87,8 @@ def draw(oled, ranges, lidar, points)
   [nearest, nearest_deg]
 end
 
-uart = UART.new(1, baudrate: YDLidarX2::BAUDRATE, rxd_pin: 9)
-i2c = I2C.new(frequency: 400_000, scl_pin: 5, sda_pin: 4)
+uart = UART.new(Board::UART_UNIT, baudrate: YDLidarX2::BAUDRATE, rxd_pin: Board::UART_RXD)
+i2c = I2C.new(frequency: 400_000, scl_pin: Board::I2C_SCL, sda_pin: Board::I2C_SDA)
 # on a breadboard the OLED's pins point down: turn the picture over
 oled = SSD1306.new(i2c, upside_down: true)
 oled.text("waiting for X2...", 0, 28)

@@ -14,7 +14,7 @@ if(MSPINEL_STACK_CHECK)
        -finstrument-functions-exclude-file-list=$ENV{SPINEL_DIR}/lib)
 endif()
 # a change to any .rb a program may require compiles every program again
-set(ruby_globs ${RUBY_LIB}/*.rb)
+set(ruby_globs ${RUBY_LIB}/*.rb ${BOARD_DIR}/*.rb)
 foreach(root ${PACKAGE_ROOTS})
   list(APPEND ruby_globs ${root}/*.rb)
 endforeach()

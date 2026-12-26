@@ -1,3 +1,4 @@
+require "board"
 require "memory"
 
 # Plain Ruby, compiled ahead of time, on the chip: classes, blocks, Hashes,
@@ -15,7 +16,7 @@ class Greeter
   end
 end
 
-puts Greeter.new("RP2350").greet(3)
+puts Greeter.new(Board::CHIP).greet(3)
 
 words = %w[ruby spinel pico ruby arm spinel ruby]
 # (.to_a: since 7490b2fee, Spinel generates C that does not compile for

@@ -51,13 +51,17 @@ bundle exec rake monitor  # show the board's console
 bundle exec rake test     # run the host tests, then the emulator's
 ```
 
-- `BOARD=pico2_w` builds for a Pico 2 W (`pico2` by default; any board of
-  the Pico SDK with an RP2350 has a name). Each board has a build directory,
-  `build/<board>/`, with `main/rpspinel.uf2` in it.
+- `BOARD=pico2_w` builds for a Pico 2 W (`pico2` by default); `boards/` has
+  the names, and says how to add one. Each has a build directory,
+  `build/<board>/`. `require "board"` gives a program the board's pins
+  (`Board::I2C_SDA` and so on), so one program runs on every board.
+- `BOARD=xiao_esp32s3`, an ESP32-S3, is a prototype: it has every package
+  but `network`, and needs the image that `rake image` of
+  [espinel](https://github.com/yuuu/espinel) builds.
 - `PROJECT=<dir>` builds `<dir>/main.rb` in place of `lib/main.rb`. The
   directory can be anywhere; other files are pulled in with
   `require_relative`.
-- `rake sim` runs 15 seconds; `rake sim[30]` longer. `SIM_ARGS` goes to
+- `rake sim` runs 15 seconds (an ESP32 on QEMU); `rake sim[30]` longer. `SIM_ARGS` goes to
   rp2350sim, to put a device on a bus, say:
   `SIM_ARGS="-i2c-preset 0:bme280@0x76"`.
 
@@ -84,9 +88,9 @@ program, so `rake flash monitor` misses nothing.
 | `blink` | blinks the board's own LED |
 | `hello` | plain Ruby and `Memory.report` |
 | `tasks` | two programs at once, one on each core: one blinks, the other counts primes and reports through a queue |
-| `encoder` | counts a quadrature encoder on GPIO14 and 15 |
-| `oled` | an animation on a 128x64 SSD1306 OLED (GPIO4 and 5) |
-| `lidar` | a radar of what a YDLIDAR X2 (GPIO9) sees, on that OLED |
+| `encoder` | counts a quadrature encoder on the board's `PIN_A` and `PIN_B` |
+| `oled` | an animation on a 128x64 SSD1306 OLED on the board's I2C pins |
+| `lidar` | a radar of what a YDLIDAR X2 on the board's UART sees, on that OLED |
 | `wifi_ap` | makes a Pico 2 W an access point that echoes UDP |
 | `wifi_http` | joins Wi-Fi, fetches a page and serves one that switches the LED |
 | `mqtt` | publishes to an MQTT broker, and switches the LED on its messages |
@@ -218,7 +222,8 @@ the flash log behind `Preferences` under simulated power cuts, the DHCP
 server) with the address and undefined behaviour sanitizers.
 
 `test:sim` runs each program in `test/conformance/` and `test/sim/` as a firmware on the emulated
-chip and compares its output with `<name>.expected`. A line
+chip and compares its output with `<name>.expected`; with
+`BOARD=xiao_esp32s3`, `test/esp-idf/` in place of `test/sim/`, on QEMU. A line
 `# sim: <arguments>` in a program puts devices on its buses.
 
 ## License

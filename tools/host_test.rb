@@ -1,6 +1,6 @@
 # Runs the host tests (test/host/*_test.rb) inside the development image:
 # each is compiled by Spinel for the container's own gcc, linked with the
-# host ports (packages/*/ports/host/) and test/host/stubs/ in place of the packages' C, and run. The C
+# host ports (packages/*/ports/host/, and led.c over gpio's) and test/host/stubs/ in place of the packages' C, and run. The C
 # tests (test/host/c/*_test.c) are compiled with the sanitizers and run too.
 # `rake test:host` calls it; arguments name the tests to run
 # (`spi` is test/host/spi_test.rb, `heap` test/host/c/heap_test.c), all of them by default. The image
@@ -32,8 +32,9 @@ end
 def stubs
   dir = File.join(OUT, "stubs")
   FileUtils.mkdir_p(dir)
-  objs = (Dir[File.join(TEST_DIR, "stubs", "*.c")] + Dir[File.join(ROOT, "packages", "**", "ports", "host", "*.c")]).sort.map do |src|
-    obj = File.join(dir, "#{File.basename(src, ".c")}.o")
+  srcs = [File.join(TEST_DIR, "stubs"), File.join(ROOT, "packages", "led"), File.join(ROOT, "packages", "**", "ports", "host")]
+  objs = Dir[*srcs.map { |d| File.join(d, "*.c") }].sort.map do |src|
+    obj = File.join(dir, "#{src.delete_prefix("#{ROOT}/").tr("/", "-").delete_suffix(".c")}.o")
     run!("cc", "-c", "-O1", "-Wall", "-Werror", *INCLUDES, src, "-o", obj)
     obj
   end
@@ -57,7 +58,7 @@ def compile(path, exe)
   if path.end_with?(".c")
     ["cc", "-O2", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", path, "-o", exe]
   else
-    [SPINEL, "-I", "packages", path, "-o", exe, "--cc=cc -DSP_RBS_CHECK", "--link", STUBS]
+    [SPINEL, "-I", "packages", "-I", "boards/xiao_esp32s3", path, "-o", exe, "--cc=cc -DSP_RBS_CHECK", "--link", STUBS]
   end
 end
 

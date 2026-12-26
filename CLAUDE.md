@@ -23,7 +23,11 @@ belongs in both. Usage is in README.md.
   `build/<board>-sim/` is the same without the USB console, for `rake sim`.
   Every build passes `MSPINEL_MAIN` and `MSPINEL_DEPS`, so a cached value
   never outlives the call. `tools/spin_toml.rb` reads a project's path
-  dependencies, `tools/pico.rb` is flash and monitor.
+  dependencies, `tools/board.rb` a board's `board.json`, and `tools/pico.rb`
+  and `tools/esp.rb` are flash and monitor. A task that depends on the SDK
+  asks `BOARD.esp?` and runs in `board_container`.
+- `boards/<name>/`: see its README. A pin or an LED's place goes in
+  `board.rb`, never in a package or an example.
 - `core/`: what no SDK is named in, prefixed `mspinel_` (this layout is the
   prototype of mspinel, which espinel and rpspinel are to become).
   - `include/mspinel_os.h`: what core asks of the RTOS and the C library
@@ -53,22 +57,22 @@ belongs in both. Usage is in README.md.
     calls; `sockets.c` lwIP under the socket calls; `radio.c` the CYW43
     driver's start; `err.c` the names of the SDK's error codes.
   - `config/`: `FreeRTOSConfig.h`, `lwipopts.h`.
-- `ports/esp-idf/`: the ESP32-S3, with every package but led, network and
-  net/mqtt so far.
-  `port/` is espinel's (its commit 7919890) but for `os.c`. `rake esp:build`
-  and `rake esp:test` run in the image espinel's `rake image` builds.
+- `ports/esp-idf/`: the ESP32-S3, with every package but network and net/mqtt so
+  far.
+  `port/` is espinel's (its commit 7919890) but for `os.c`. `rake build`
+  and `rake test:sim` with `BOARD=xiao_esp32s3` run in the image espinel's `rake image` builds.
 - `packages/<name>/`: `require "<name>"`. `<name>.rb` is every port's: what
   differs between chips it asks the C side, and it never branches on one.
   `include/mspinel_<name>.h` is the contract, `ports/<sdk>/` its C for one
   SDK (`ports/host/` for the host tests), and C beside the `.rb` is
-  everyone's. led and network have the RP2350's C in
+  everyone's. network has the RP2350's C in
   `ports/pico-sdk/` and no contract yet. `tools/ffi_lint.rb` holds the Ruby
   to the contract. Their C is linked once and called
   by every VM, so it names none of Spinel's globals, and what it keeps for
   one program goes through `mspinel_vm_local`. Two programs may call it at
   once.
 - `test/conformance/`: what every port must pass with the same snapshots
-  (`rake test:sim` and `rake esp:test` both run it). `test/sim/` is the
+  (`rake test:sim` runs it whatever the `BOARD`). `test/sim/` is the
   RP2350's, `test/esp-idf/` the ESP32-S3's.
 - `test/host/`, `test/host/c/`: see README's Tests. The stubs
   answer the SDK's codes (`stubs/stub.h`).

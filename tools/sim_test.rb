@@ -79,7 +79,7 @@ def build(entry, board, elf, dir)
   log = +""
   # ccache's settings are the caller's (the Rakefile's container)
   commands = [["cmake", "-S", File.join(PROJECT, "ports", "pico-sdk"), "-B", dir, "-G", "Ninja", "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-               "-DPICO_BOARD=#{board}", "-DMSPINEL_MAIN=#{entry}", "-DMSPINEL_DEPS=",
+               "-DMSPINEL_BOARD=#{board}", "-DMSPINEL_MAIN=#{entry}", "-DMSPINEL_DEPS=",
                "-DMSPINEL_TEST_MARKERS=ON", "-DMSPINEL_USB_CONSOLE=OFF"],
               ["ninja", "-C", dir, "-j", ((Etc.nprocessors / BUILDERS) + 1).to_s, "main/rpspinel.elf"]]
   ok = commands.all? do |cmd|

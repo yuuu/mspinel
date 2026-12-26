@@ -1,11 +1,12 @@
+require "board"
 require "gpio"
 require "led"
 require "machine"
 
-# A Raspberry Pi Pico 2 or Pico 2 W: the LED on the board, and a push button
-# from GPIO15 (pin 20, the corner) to GND (pin 18), so GPIO15 needs its
+# The LED on the board, and a push button from the board's PIN_B (a Pico 2's
+# GPIO15, pin 20 in the corner; a XIAO's D5) to GND, so the pin needs its
 # pull-up.
-button = GPIO.new(15, GPIO::IN, GPIO::PULL_UP)
+button = GPIO.new(Board::PIN_B, GPIO::IN, GPIO::PULL_UP)
 
 # Output alone first: blink three times.
 3.times do

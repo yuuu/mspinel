@@ -2,6 +2,8 @@
 # CMakeLists.txt to include before it makes its target.
 #
 # In:  MSPINEL_PORT, the port's name (ports/<name>/)
+#      MSPINEL_BOARD, the board's (boards/<name>/), whose board.rb is
+#      `require "board"`
 #      MSPINEL_MAIN, the entry point, absolute or relative to the repository
 #      MSPINEL_DEPS, the directory the project's path dependencies are in,
 #      each at <name>/, or empty (rake build mounts them there)
@@ -12,14 +14,18 @@ get_filename_component(MSPINEL_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 get_filename_component(RUBY_MAIN ${MSPINEL_MAIN} ABSOLUTE BASE_DIR ${MSPINEL_ROOT})
 get_filename_component(RUBY_LIB ${RUBY_MAIN} DIRECTORY)
 set(RUBY_PACKAGES ${MSPINEL_ROOT}/packages)
-set(SPINEL_INCLUDES -I ${RUBY_PACKAGES})
+set(BOARD_DIR ${MSPINEL_ROOT}/boards/${MSPINEL_BOARD})
+if(NOT EXISTS ${BOARD_DIR}/board.rb)
+  message(FATAL_ERROR "MSPINEL_BOARD=${MSPINEL_BOARD}: no such board (boards/README.md)")
+endif()
+set(SPINEL_INCLUDES -I ${RUBY_PACKAGES} -I ${BOARD_DIR})
 set(PACKAGE_ROOTS ${RUBY_PACKAGES})
 if(MSPINEL_DEPS)
   file(GLOB dep_dirs LIST_DIRECTORIES true ${MSPINEL_DEPS}/*)
   foreach(dep ${dep_dirs})
     get_filename_component(dep_name ${dep} NAME)
-    if(EXISTS ${RUBY_PACKAGES}/${dep_name})
-      message(FATAL_ERROR "the dependency ${dep_name} has the name of a bundled package (packages/${dep_name}); name it otherwise in spin.toml")
+    if(EXISTS ${RUBY_PACKAGES}/${dep_name} OR dep_name STREQUAL "board")
+      message(FATAL_ERROR "the dependency ${dep_name} has the name of a bundled package; name it otherwise in spin.toml")
     endif()
   endforeach()
   list(APPEND SPINEL_INCLUDES -I ${MSPINEL_DEPS})

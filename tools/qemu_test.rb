@@ -1,9 +1,10 @@
 # Runs programs on the ESP32-S3 that QEMU emulates and compares each one's
 # output with its snapshot, <test>.expected: test/conformance/, which every
 # port must pass with the same snapshots (tools/sim_test.rb runs it on the
-# RP2350), and test/esp-idf/. `rake esp:test` runs it in ESP-IDF's image.
+# RP2350), and test/esp-idf/. `rake test:sim
+# BOARD=xiao_esp32s3` runs it in ESP-IDF's image.
 #
-#   ruby tools/qemu_test.rb [--regen] [test/conformance/x.rb ...]
+#   ruby tools/qemu_test.rb [--regen] [--board BOARD] [test/conformance/x.rb ...]
 #
 # Each test is the entry point (-DMSPINEL_MAIN) of a firmware of its own,
 # built in one of a few directories under build-test/ and run as soon as it
@@ -35,6 +36,8 @@ TASK_END_RE = /^\[\w+\] spinel_main returned .*\n/
 EFUSE = ("\0" * 38 + "\x0c").ljust(1024, "\0")
 
 regen = ARGV.delete("--regen")
+at = ARGV.index("--board")
+TEST_BOARD = at ? ARGV.slice!(at, 2).last : "xiao_esp32s3"
 globs = %w[conformance esp-idf].flat_map { |d| [File.join(PROJECT, "test", d, "*.rb"), File.join(PROJECT, "test", d, "*", "main.rb")] }
 entries = (ARGV.empty? ? Dir[*globs] : ARGV).map do |path|
   full = File.expand_path(path, PROJECT)
@@ -52,7 +55,7 @@ def build(entry, dir, image)
   defaults = %w[sdkconfig.defaults sdkconfig.test].map { |f| File.join(PORT, f) }.join(";")
   log, status = Open3.capture2e("idf.py", "-C", PORT, "-B", dir, "-DSDKCONFIG=#{File.join(dir, "sdkconfig")}",
                                 "-DSDKCONFIG_DEFAULTS=#{defaults}", "-DIDF_TARGET=esp32s3",
-                                "-DMSPINEL_MAIN=#{entry}", "-DMSPINEL_DEPS=", "build")
+                                "-DMSPINEL_BOARD=#{TEST_BOARD}", "-DMSPINEL_MAIN=#{entry}", "-DMSPINEL_DEPS=", "build")
   if status.success?
     out, status = Open3.capture2e("python", "-m", "esptool", "--chip", "esp32s3", "merge-bin", "-o", image,
                                   "--pad-to-size", "2MB", "@flash_args", chdir: dir)

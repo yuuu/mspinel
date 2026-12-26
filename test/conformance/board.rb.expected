@@ -1,0 +1,4 @@
+it has a name: true
+pins: true, side by side: true
+a UART besides the console's: true
+[false, true, false, true, false, false]

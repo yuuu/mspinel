@@ -3,7 +3,10 @@
 # FREERTOS_KERNEL_PATH and SPINEL_DIR.
 cmake_minimum_required(VERSION 3.24)
 
-set(PICO_BOARD pico2 CACHE STRING "The board: pico2, pico2_w, or another RP2350 board of the Pico SDK's")
+set(MSPINEL_BOARD pico2 CACHE STRING "The board: a directory of boards/")
+file(READ ${CMAKE_CURRENT_LIST_DIR}/../../boards/${MSPINEL_BOARD}/board.json board)
+string(JSON pico_board GET "${board}" pico_board)
+set(PICO_BOARD ${pico_board} CACHE STRING "The Pico SDK's name of it" FORCE)
 option(MSPINEL_STACK_CHECK "Raise SystemStackError before a Ruby task's stack runs out" ON)
 option(MSPINEL_USB_CONSOLE "Put the console on USB (CDC) as well as on UART0" ON)
 option(MSPINEL_TEST_MARKERS "Mark where the Ruby program's output starts and ends (rake test:sim)" OFF)

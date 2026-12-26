@@ -10,6 +10,7 @@ AllCops:
     - "Rakefile"
     - "Gemfile"
     - "lib/**/*.rb"
+    - "boards/**/*.rb"
     - "examples/**/*.rb"
     - "packages/**/*.rb"
     - "test/**/*.rb"

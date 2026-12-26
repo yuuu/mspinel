@@ -1,17 +1,22 @@
 require "shellwords"
 require_relative "tools/spin_toml"
-require_relative "tools/pico"
+require_relative "tools/board"
 
 IMAGE = ENV.fetch("RPSPINEL_IMAGE", "rpspinel-dev:2.3.1")
 SPINEL_CHECKOUT = ENV.fetch("SPINEL_CHECKOUT", "../spinel")
 # The matz/spinel commit the image is built and tested with
 SPINEL_VERSION = File.read(File.join(__dir__, ".spinel-version")).strip
 
-# The boards of the Pico SDK (src/boards/include/boards) with an RP2350
-BOARD = ENV.fetch("BOARD", "pico2")
-BOARD.match?(/\A\w+\z/) or abort "BOARD=#{BOARD}: not a board's name"
-BUILD_DIR = File.join("build", BOARD)
+# The board built for, boards/<name>/, which names its SDK (ports/<sdk>/)
+BOARD = begin
+  RPSpinel::Board.new(ENV.fetch("BOARD", "pico2"))
+rescue ArgumentError => e
+  abort e.message
+end
+BUILD_DIR = File.join("build", BOARD.name)
 CCACHE = ENV.fetch("CCACHE", "1") == "0" ? "" : "ccache"
+# ESP-IDF and Spinel, which espinel's `rake image` builds
+ESP_IMAGE = ENV.fetch("ESP_IMAGE", "espinel-idf:v6.1")
 
 # The Ruby program's directory, whose main.rb is the entry point: PROJECT
 # (relative to where rake was run), or lib/
@@ -39,7 +44,7 @@ end
 # The project's path dependencies (its spin.toml), and theirs, as { name =>
 # host directory }
 def ruby_dependencies
-  reserved = Dir[File.join(__dir__, "packages", "*")].map { |d| File.basename(d) }
+  reserved = Dir[File.join(__dir__, "packages", "*")].map { |d| File.basename(d) } << "board"
   RPSpinel::SpinToml.dependencies(ruby_project, reserved: reserved)
 rescue RPSpinel::Error => e
   abort e.message
@@ -66,18 +71,48 @@ def container(*cmd, image: IMAGE, env: {})
      *mounts, "-w", "/project", image, *cmd
 end
 
-# Builds the project for BOARD in dir; usb: with the console on USB too
+# The same in the image that has the board's SDK
+def board_container(*cmd)
+  return container(*cmd) unless BOARD.esp?
+
+  container(*cmd, image: ESP_IMAGE, env: { "IDF_CCACHE_ENABLE" => CCACHE.empty? ? 0 : 1, "IDF_COMPONENT_MANAGER" => 0 })
+end
+
+def program_options = ["-DMSPINEL_BOARD=#{BOARD.name}", "-DMSPINEL_MAIN=#{ruby_main}", "-DMSPINEL_DEPS=#{deps_root}"]
+
+def idf(dir)
+  ["idf.py", "-C", "ports/esp-idf", "-B", "/project/#{dir}", "-DSDKCONFIG=/project/#{dir}/sdkconfig", "-DIDF_TARGET=#{BOARD.chip}", *program_options]
+end
+
+# Builds the project for BOARD in dir; usb: with the console on USB too (an
+# ESP32's always is)
 def build(dir: BUILD_DIR, usb: true)
+  return board_container(*idf(dir), "build") if BOARD.esp?
+
   container "bash", "-ec", 'cmake "$@" >"$0/cmake.log" 2>&1 || { cat "$0/cmake.log"; exit 1; }; exec ninja -C "$0"',
             dir.tap { |d| mkdir_p d, verbose: false },
-            "-S", "ports/pico-sdk", "-B", dir, "-G", "Ninja", "-DPICO_BOARD=#{BOARD}", "-DCMAKE_C_COMPILER_LAUNCHER=#{CCACHE}",
-            "-DMSPINEL_MAIN=#{ruby_main}", "-DMSPINEL_DEPS=#{deps_root}", "-DMSPINEL_USB_CONSOLE=#{usb ? "ON" : "OFF"}"
+            "-S", "ports/pico-sdk", "-B", dir, "-G", "Ninja", "-DCMAKE_C_COMPILER_LAUNCHER=#{CCACHE}",
+            *program_options, "-DMSPINEL_USB_CONSOLE=#{usb ? "ON" : "OFF"}"
+end
+
+# The firmware's ELF file, and the prefix of the tools that read it
+def elf = File.join(BUILD_DIR, BOARD.esp? ? "mspinel.elf" : "main/rpspinel.elf")
+def toolchain = BOARD.esp? ? "xtensa-#{BOARD.chip}-elf" : "arm-none-eabi"
+
+# The packages a project requires that BOARD's port has no C for yet
+def unported(project)
+  ruby = Dir[File.join(project, "**", "*.rb")].map { |f| File.read(f) }.join("\n")
+  ruby.scan(/^\s*require "([\w\/]+)"/).flatten.uniq.select do |name|
+    ports = File.join("packages", name, "ports")
+    File.directory?(ports) && !File.directory?(File.join(ports, BOARD.port))
+  end
 end
 
 task default: :build
 
-desc "Build the development image (Pico SDK, FreeRTOS, rp2350sim, and Spinel from #{SPINEL_CHECKOUT})"
+desc "Build the development image of the Pico boards (Pico SDK, FreeRTOS, rp2350sim, and Spinel from #{SPINEL_CHECKOUT})"
 task :image do
+  BOARD.esp? and abort "the ESP32s' image is espinel's: run rake image there"
   # the commit .spinel-version names, whatever the checkout is at
   tree = File.join("build", "spinel-src")
   rm_rf tree
@@ -86,15 +121,18 @@ task :image do
   sh "docker", "build", "--build-context", "spinel=#{tree}", "-f", "ports/pico-sdk/docker/Dockerfile", "-t", IMAGE, "."
 end
 
-desc "Build the firmware into build/<board>/ (PROJECT=<dir> builds <dir>/main.rb in place of lib/main.rb; BOARD=pico2_w for a Pico 2 W)"
+desc "Build the firmware into build/<board>/ (PROJECT=<dir> builds <dir>/main.rb in place of lib/main.rb; BOARD=<name> for another board: #{RPSpinel::Board.names.join(", ")})"
 task :build do
   build
 end
 
-desc "Build lib/main.rb, every example and test/path_deps/app in turn (BOARD as for rake build); what CI runs"
+desc "Build lib/main.rb, every example and test/path_deps/app in turn (BOARD as for rake build), but what needs a package the board has no port of; what CI runs"
 task "build:all" do
   projects = ["lib", *Dir["examples/*/main.rb"].sort.map { |f| File.dirname(f) }, "test/path_deps/app"]
   projects.each do |project|
+    missing = unported(project)
+    next puts "== #{project}: left out, #{BOARD.port} has no port of #{missing.join(", ")}" unless missing.empty?
+
     # An example that reads a config.rb builds with its config.example.rb
     example = File.join(project, "config.example.rb")
     config = File.join(project, "config.rb")
@@ -139,12 +177,24 @@ task :ccache do
   container "ccache", "--show-stats"
 end
 
+# QEMU's ESP32, from its ROM's banner on. Ends with timeout's 124, and idf.py
+# has to be waited for: it takes QEMU down with it.
+def qemu(seconds)
+  build
+  board_container "bash", "-c", <<~SH, *idf(BUILD_DIR)
+    timeout #{seconds} "$0" "$@" qemu </dev/null > >(sed -u -n '/ESP-ROM/,$p') 2>&1
+    rc=$?; [ $rc = 124 ] || exit $rc
+  SH
+end
+
 desc "Build and run the firmware on the emulated chip for SECONDS (default 15)"
 task :sim, [:seconds] do |_, args|
+  seconds = Integer(args[:seconds] || ENV.fetch("SIM_SECONDS", "15"))
+  next qemu(seconds) if BOARD.esp?
+
   # without USB, or the emulator would show what goes to it as well
   dir = "#{BUILD_DIR}-sim"
   build(dir: dir, usb: false)
-  seconds = Integer(args[:seconds] || ENV.fetch("SIM_SECONDS", "15"))
   # -seconds is the chip's own time, which an idle program runs through
   # faster than the wall's, and a busy one slower
   container "bash", "-c", <<~SH
@@ -160,28 +210,14 @@ namespace :test do
     container "ruby", "tools/host_test.rb", *ENV["TESTS"].to_s.split(/[\s,]+/)
   end
 
-  desc "Run test/sim's programs on the emulated chip against their .expected snapshots (TESTS='test/sim/gpio.rb ...' for some, REGEN=1 to write the snapshots, TEST_TIMEOUT=seconds per test)"
+  desc "Run the programs of test/conformance, and of test/sim (RP2350) or test/esp-idf (ESP32-S3), on BOARD's emulated chip against their .expected snapshots (TESTS='test/sim/gpio.rb ...' for some, REGEN=1 to write the snapshots)"
   task :sim do
-    args = ["--board", BOARD]
+    args = ["--board", BOARD.name]
     args << "--regen" if ENV["REGEN"] == "1"
+    next board_container "ruby", "tools/qemu_test.rb", *args, *ENV.fetch("TESTS", "").split if BOARD.esp?
+
     args.push("--timeout", ENV["TEST_TIMEOUT"]) if ENV["TEST_TIMEOUT"]
     container "ruby", "tools/sim_test.rb", *args, *ENV.fetch("TESTS", "").split
-  end
-end
-
-# The ESP-IDF port, in the image espinel's `rake image` builds
-namespace :esp do
-  esp = { image: ENV.fetch("ESP_IMAGE", "espinel-idf:v6.1"), env: { "IDF_CCACHE_ENABLE" => CCACHE.empty? ? 0 : 1, "IDF_COMPONENT_MANAGER" => 0 } }
-
-  desc "Build the firmware for an ESP32-S3 into build/esp32s3/ (PROJECT as for rake build)"
-  task :build do
-    container "idf.py", "-C", "ports/esp-idf", "-B", "/project/build/esp32s3", "-DSDKCONFIG=/project/build/esp32s3/sdkconfig",
-              "-DIDF_TARGET=esp32s3", "-DMSPINEL_MAIN=#{ruby_main}", "-DMSPINEL_DEPS=#{deps_root}", "build", **esp
-  end
-
-  desc "Run test/conformance and test/esp-idf on the ESP32-S3 that QEMU emulates (TESTS and REGEN as for rake test:sim)"
-  task :test do
-    container "ruby", "tools/qemu_test.rb", *(["--regen"] if ENV["REGEN"] == "1"), *ENV.fetch("TESTS", "").split, **esp
   end
 end
 
@@ -193,30 +229,41 @@ task :test do
   Rake::Task["test:sim"].invoke
 end
 
-desc "Build and write the firmware to the board over USB (PORT=<serial port>, DRIVE=<the BOOTSEL drive> where they are not found)"
-task flash: :build do
-  Pico.flash(File.join(__dir__, BUILD_DIR, "main", "rpspinel.uf2"), port: ENV["PORT"], drive: ENV["DRIVE"])
-rescue Pico::Error => e
+# Runs the block with the host's side of BOARD at hand: Pico or Esp
+def host_tool
+  require_relative "tools/#{BOARD.esp? ? "esp" : "pico"}"
+  tool = BOARD.esp? ? Esp : Pico
+  yield
+rescue tool::Error => e
   abort "Error: #{e.message}"
+end
+
+desc "Build and write the firmware to the board over USB (PORT=<serial port>, and DRIVE=<the BOOTSEL drive> of a Pico, where they are not found; BAUD for an ESP32)"
+task flash: :build do
+  host_tool do
+    if BOARD.esp?
+      Esp.flash(File.join(__dir__, BUILD_DIR), port: ENV["PORT"], baud: Integer(ENV.fetch("BAUD", "460800")))
+    else
+      Pico.flash(File.join(__dir__, BUILD_DIR, "main", "rpspinel.uf2"), port: ENV["PORT"], drive: ENV["DRIVE"])
+    end
+  end
 end
 
 desc "Show the board's console over USB (quit with Ctrl-]; PORT=<serial port> to choose it)"
 task :monitor do
-  Pico.monitor(ENV["PORT"])
-rescue Pico::Error => e
-  abort "Error: #{e.message}"
+  host_tool { BOARD.esp? ? Esp.monitor(File.join(__dir__, BUILD_DIR), port: ENV["PORT"]) : Pico.monitor(ENV["PORT"]) }
 end
 
 desc "Show the firmware's memory usage"
 task :size do
-  container "arm-none-eabi-size", "-A", "-d", "#{BUILD_DIR}/main/rpspinel.elf"
+  board_container "#{toolchain}-size", "-A", "-d", elf
 end
 
 desc "Print the C that Spinel generates for lib/main.rb (or PROJECT=<dir>; TASK=<name> for its tasks/<name>.rb)"
 task :c do
   entry = ruby_main
   entry = File.join(File.dirname(entry), "tasks", "#{ENV["TASK"]}.rb") unless ENV["TASK"].to_s.empty?
-  includes = ["-I", "packages"]
+  includes = ["-I", "packages", "-I", "boards/#{BOARD.name}"]
   includes += ["-I", deps_root] if deps_root
   container "spinel", *includes, entry, "-S"
 end
@@ -224,16 +271,16 @@ end
 desc "Name the code at addresses, a panic's say: rake addr2line ADDRS='0x1000760a 0x1002c085'"
 task :addr2line do
   addrs = ENV.fetch("ADDRS") { abort "set ADDRS to the addresses" }.split
-  container "arm-none-eabi-addr2line", "-pfiaC", "-e", "#{BUILD_DIR}/main/rpspinel.elf", *addrs
+  board_container "#{toolchain}-addr2line", "-pfiaC", "-e", elf, *addrs
 end
 
 desc "Open a shell in the container"
 task :shell do
-  container "bash"
+  board_container "bash"
 end
 
 desc "Run a command in the container: rake exec CMD='picotool info build/pico2/main/rpspinel.uf2'"
 task :exec do
   cmd = ENV.fetch("CMD") { abort "set CMD to the command to run" }
-  container "bash", "-c", cmd
+  board_container "bash", "-c", cmd
 end

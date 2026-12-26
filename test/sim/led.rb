@@ -1,11 +1,8 @@
 # The Pico 2's own LED, GPIO25, read back.
 require "led"
+require "gpio"
 
-module PicoGPIO
-  ffi_func :mspinel_gpio_read, [:int], :int
-end
-
-def level = PicoGPIO.mspinel_gpio_read(25)
+def level = MspinelGPIO.mspinel_gpio_read(25)
 
 LED.on
 p [LED.on?, level]
