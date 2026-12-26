@@ -4,12 +4,12 @@
 # transfers in 8-bit units. The guide leaves the chip select to GPIO; here
 # cs_pin: also has any pin driven low for each read, write or transfer. The C half is spi.c in this package.
 module PicoSPI
-  ffi_func :rpspinel_spi_unit_count, [], :int
-  ffi_func :rpspinel_spi_unit_of, [:int], :int
-  ffi_func :rpspinel_spi_open, [:int, :int, :int, :int], :int
-  ffi_func :rpspinel_spi_device, [:int, :int, :int, :int, :int], :int
-  ffi_func :rpspinel_spi_transfer, [:int, :str, :ptr, :int], :int
-  ffi_func :rpspinel_err_name, [:int], :str
+  ffi_func :mspinel_spi_unit_count, [], :int
+  ffi_func :mspinel_spi_unit_of, [:int], :int
+  ffi_func :mspinel_spi_open, [:int, :int, :int, :int], :int
+  ffi_func :mspinel_spi_device, [:int, :int, :int, :int, :int], :int
+  ffi_func :mspinel_spi_transfer, [:int, :str, :ptr, :int], :int
+  ffi_func :mspinel_err_name, [:int], :str
 end
 
 class SPI
@@ -30,15 +30,15 @@ class SPI
                  first_bit: MSB_FIRST, sck_pin: nil, copi_pin: nil,
                  cipo_pin: nil, cs_pin: nil)
     raise ArgumentError, "SPI: sck_pin is required" if sck_pin.nil?
-    wired = PicoSPI.rpspinel_spi_unit_of(sck_pin)
+    wired = PicoSPI.mspinel_spi_unit_of(sck_pin)
     @unit = unit || id || wired
-    if @unit >= PicoSPI.rpspinel_spi_unit_count || (@unit < 0 && wired >= 0)
+    if @unit >= PicoSPI.mspinel_spi_unit_count || (@unit < 0 && wired >= 0)
       raise ArgumentError, "SPI#{@unit}: no such unit"
     end
     if wired < 0 || wired != @unit
       raise ArgumentError, "SPI: GPIO#{sck_pin} is not #{@unit < 0 ? "an" : "unit #{@unit}'s"} SCK"
     end
-    check(PicoSPI.rpspinel_spi_open(@unit, sck_pin, copi_pin || -1, cipo_pin || -1), "setup")
+    check(PicoSPI.mspinel_spi_open(@unit, sck_pin, copi_pin || -1, cipo_pin || -1), "setup")
     configure(frequency, mode, first_bit, cs_pin || -1)
   end
 
@@ -80,12 +80,12 @@ class SPI
 
   def check(err, what)
     return if err == 0
-    raise ArgumentError, "SPI#{@unit}: #{what} failed (#{PicoSPI.rpspinel_err_name(err)})"
+    raise ArgumentError, "SPI#{@unit}: #{what} failed (#{PicoSPI.mspinel_err_name(err)})"
   end
 
   # The settings are kept once the C side has taken them.
   def configure(frequency, mode, first_bit, cs_pin)
-    check(PicoSPI.rpspinel_spi_device(@unit, frequency, mode, first_bit == LSB_FIRST ? 1 : 0, cs_pin),
+    check(PicoSPI.mspinel_spi_device(@unit, frequency, mode, first_bit == LSB_FIRST ? 1 : 0, cs_pin),
           "setup")
     @frequency = frequency
     @mode = mode
@@ -98,11 +98,11 @@ class SPI
     return "".b if len == 0
     if keep
       buf = IO::Buffer.new(len)
-      err = PicoSPI.rpspinel_spi_transfer(@unit, data, buf, len)
+      err = PicoSPI.mspinel_spi_transfer(@unit, data, buf, len)
     else
-      err = PicoSPI.rpspinel_spi_transfer(@unit, data, nil, len)
+      err = PicoSPI.mspinel_spi_transfer(@unit, data, nil, len)
     end
-    raise IOError, "SPI#{@unit}: transfer failed (#{PicoSPI.rpspinel_err_name(err)})" if err != 0
+    raise IOError, "SPI#{@unit}: transfer failed (#{PicoSPI.mspinel_err_name(err)})" if err != 0
     keep ? buf.get_string(0, len) : "".b
   end
 

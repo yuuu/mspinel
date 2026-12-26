@@ -1,7 +1,7 @@
-/* packages/network/dhcp.c on the host: the messages a station sends, and
+/* packages/network/ports/pico-sdk/dhcp.c on the host: the messages a station sends, and
    what comes back. */
 #include <stdio.h>
-#include "../../../packages/network/dhcp.c"
+#include "../../../packages/network/ports/pico-sdk/dhcp.c"
 
 static int failures;
 #define CHECK(what, cond)              \

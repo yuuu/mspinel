@@ -1,7 +1,7 @@
 /* Shared by the host stubs: the codes they answer, as the Pico SDK defines
    them (pico/error.h), and the bytes a stub records. */
-#ifndef RPSPINEL_HOST_STUB_H
-#define RPSPINEL_HOST_STUB_H
+#ifndef MSPINEL_HOST_STUB_H
+#define MSPINEL_HOST_STUB_H
 
 #define PICO_OK                           0
 #define PICO_ERROR_GENERIC                -1

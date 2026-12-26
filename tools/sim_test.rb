@@ -1,4 +1,5 @@
-# Runs test/sim's programs on the emulated chip (rp2350sim) and compares
+# Runs the programs of test/conformance/ (what every port must pass) and
+# test/sim/ (the RP2350's) on the emulated chip (rp2350sim) and compares
 # each one's output with its snapshot, <test>.expected. `rake test:sim`
 # runs it in the container; see README.md.
 #
@@ -6,7 +7,7 @@
 #
 # A test is a program, test/sim/<name>.rb, or a directory with a main.rb
 # (and tasks/, as a project has), test/sim/<name>/. Each is the entry point
-# of a firmware of its own (-DRPSPINEL_MAIN). A few builders, each with a
+# of a firmware of its own (-DMSPINEL_MAIN). A few builders, each with a
 # directory under build-test/ in which only the program is compiled again,
 # take one test after another; what is built runs at once, as many as there
 # are CPUs.
@@ -15,7 +16,7 @@
 # the devices on its buses, the console's input. %{dir} is test/sim.
 #
 # The firmware prints a line before the program starts and one with its exit
-# status after it ends (RPSPINEL_TEST_MARKERS, components/spinel/vms.c). A
+# status after it ends (MSPINEL_TEST_MARKERS, core/vm/vms.c). A
 # test passes when the program exits with 0 (or the status a line
 # "# exit: <n>" names) and what it wrote to stdout and stderr, since the
 # chip last started, equals the snapshot (the lines tasks end
@@ -31,6 +32,7 @@ require "tmpdir"
 
 PROJECT = File.expand_path("..", __dir__)
 TEST_DIR = File.join(PROJECT, "test", "sim")
+TEST_DIRS = [File.join(PROJECT, "test", "conformance"), TEST_DIR].freeze
 BUILD_DIR = File.join(PROJECT, "build-test")
 BUILDERS = (Etc.nprocessors / 3).clamp(1, 4)
 LOG_DIR = File.join(BUILD_DIR, "logs")
@@ -73,9 +75,9 @@ end
 def build(entry, board, elf, dir)
   log = +""
   # ccache's settings are the caller's (the Rakefile's container)
-  commands = [["cmake", "-S", PROJECT, "-B", dir, "-G", "Ninja", "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-               "-DPICO_BOARD=#{board}", "-DRPSPINEL_MAIN=#{entry}", "-DRPSPINEL_DEPS=",
-               "-DRPSPINEL_TEST_MARKERS=ON", "-DRPSPINEL_USB_CONSOLE=OFF"],
+  commands = [["cmake", "-S", File.join(PROJECT, "ports", "pico-sdk"), "-B", dir, "-G", "Ninja", "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+               "-DPICO_BOARD=#{board}", "-DMSPINEL_MAIN=#{entry}", "-DMSPINEL_DEPS=",
+               "-DMSPINEL_TEST_MARKERS=ON", "-DMSPINEL_USB_CONSOLE=OFF"],
               ["ninja", "-C", dir, "-j", ((Etc.nprocessors / BUILDERS) + 1).to_s, "main/rpspinel.elf"]]
   ok = commands.all? do |cmd|
     out, status = Open3.capture2e(*cmd)
@@ -143,8 +145,8 @@ def check(entry, elf, options)
   end
 end
 
-entries = (ARGV.empty? ? Dir[File.join(TEST_DIR, "*.rb")] + Dir[File.join(TEST_DIR, "*", "main.rb")] : ARGV).map { |f| entry_of(f) }.sort
-abort "no tests under test/sim/" if entries.empty?
+entries = (ARGV.empty? ? TEST_DIRS.flat_map { |d| Dir[File.join(d, "*.rb"), File.join(d, "*", "main.rb")] } : ARGV).map { |f| entry_of(f) }.sort
+abort "no tests" if entries.empty?
 FileUtils.mkdir_p(LOG_DIR)
 
 $stdout.sync = true

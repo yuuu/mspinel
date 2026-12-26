@@ -1,4 +1,4 @@
-# Ruby programs that run at once, each on a FreeRTOS task of its own.
+# Ruby programs that run at once, each on a thread of its own.
 #
 # Every tasks/<name>.rb beside the entry point is built into the firmware
 # as a program of its own, a VM: its own copy of Spinel's runtime, objects
@@ -16,29 +16,29 @@
 #   q.push("21.5")                    # in one
 #   q.pop                             # => "21.5", in the other
 #
-# The table of VMs it starts and waits for is the spinel component's
-# (components/spinel/vms.c, which main.c starts the main program through);
+# The table of VMs it starts and waits for is core's
+# (core/vm/vms.c, which the port's main.c starts the main program through);
 # the C half here, task.c, keeps the queues.
-module PicoTask
-  ffi_func :rpspinel_task_find, [:str], :int
-  ffi_func :rpspinel_task_start, [:int, :int, :int, :int], :int
-  ffi_func :rpspinel_task_wait, [:int, :int], :int
-  ffi_func :rpspinel_task_state, [:int], :int
-  ffi_func :rpspinel_task_status, [:int], :int
-  ffi_func :rpspinel_task_self, [], :int
-  ffi_func :rpspinel_task_count, [], :int
-  ffi_func :rpspinel_task_name, [:int], :str
-  ffi_func :rpspinel_task_core, [], :int
-  ffi_func :rpspinel_queue_open, [:str, :int], :int
-  ffi_func :rpspinel_queue_send, [:int, :str, :size_t, :int, :int], :int
-  ffi_func :rpspinel_queue_receive, [:int, :int], :binstr
-  ffi_func :rpspinel_queue_got, [], :int
-  ffi_func :rpspinel_queue_utf8, [], :int
-  ffi_func :rpspinel_queue_size, [:int], :int
+module MspinelTask
+  ffi_func :mspinel_task_find, [:str], :int
+  ffi_func :mspinel_task_start, [:int, :int, :int, :int], :int
+  ffi_func :mspinel_task_wait, [:int, :int], :int
+  ffi_func :mspinel_task_state, [:int], :int
+  ffi_func :mspinel_task_status, [:int], :int
+  ffi_func :mspinel_task_self, [], :int
+  ffi_func :mspinel_task_count, [], :int
+  ffi_func :mspinel_task_name, [:int], :str
+  ffi_func :mspinel_task_core, [], :int
+  ffi_func :mspinel_queue_open, [:str, :int], :int
+  ffi_func :mspinel_queue_send, [:int, :str, :size_t, :int, :int], :int
+  ffi_func :mspinel_queue_receive, [:int, :int], :binstr
+  ffi_func :mspinel_queue_got, [], :int
+  ffi_func :mspinel_queue_utf8, [], :int
+  ffi_func :mspinel_queue_size, [:int], :int
 end
 
 class Task
-  # the VM states (components/spinel/include/rpspinel_vm.h)
+  # the VM states (core/include/mspinel_vm.h)
   IDLE = 0
   RUNNING = 1
   FINISHED = 2
@@ -55,9 +55,9 @@ class Task
   #: (top, ?core: Integer?, ?priority: Integer, ?stack_size: Integer) -> void
   def initialize(name, core: nil, priority: 5, stack_size: STACK_SIZE)
     @name = name.to_s
-    @id = PicoTask.rpspinel_task_find(@name)
+    @id = MspinelTask.mspinel_task_find(@name)
     raise ArgumentError, "no task named #{@name} (tasks/#{@name}.rb)" if @id < 0
-    rc = PicoTask.rpspinel_task_start(@id, core.nil? ? -1 : core, priority, stack_size)
+    rc = MspinelTask.mspinel_task_start(@id, core.nil? ? -1 : core, priority, stack_size)
     raise ArgumentError, "task #{@name} has run already (once a boot)" if rc == -2
     raise ArgumentError, "no core #{core}" if rc == -3
     raise NoMemoryError, "no memory for task #{@name}'s #{stack_size}-byte stack" if rc == -4
@@ -68,7 +68,7 @@ class Task
   #: (?top) -> self?
   def join(timeout = nil)
     ms = timeout.nil? ? -1 : (timeout * 1000).to_i
-    rc = PicoTask.rpspinel_task_wait(@id, ms)
+    rc = MspinelTask.mspinel_task_wait(@id, ms)
     raise ThreadError, "task #{@name} cannot join itself" if rc == -2
     rc == 1 ? self : nil
   end
@@ -77,18 +77,18 @@ class Task
   #: () -> Integer
   def value
     join
-    PicoTask.rpspinel_task_status(@id)
+    MspinelTask.mspinel_task_status(@id)
   end
 
   #: () -> bool
   def alive?
-    PicoTask.rpspinel_task_state(@id) == RUNNING
+    MspinelTask.mspinel_task_state(@id) == RUNNING
   end
 
   # "run" or "finished"
   #: () -> String
   def status
-    PicoTask.rpspinel_task_state(@id) == RUNNING ? "run" : "finished"
+    MspinelTask.mspinel_task_state(@id) == RUNNING ? "run" : "finished"
   end
 
   #: () -> String
@@ -104,20 +104,20 @@ class Task
   # The name of the program running here: "main" for the entry point
   #: () -> String
   def self.current
-    PicoTask.rpspinel_task_name(PicoTask.rpspinel_task_self)
+    MspinelTask.mspinel_task_name(MspinelTask.mspinel_task_self)
   end
 
   # The core the program runs on now, 0 or 1 (one not pinned can move)
   #: () -> Integer
   def self.core
-    PicoTask.rpspinel_task_core
+    MspinelTask.mspinel_task_core
   end
 
   # The names of every program built in, "main" first
   #: () -> Array[String]
   def self.list
     names = []
-    PicoTask.rpspinel_task_count.times { |i| names << PicoTask.rpspinel_task_name(i) }
+    MspinelTask.mspinel_task_count.times { |i| names << MspinelTask.mspinel_task_name(i) }
     names
   end
 
@@ -134,7 +134,7 @@ class Task
     #: (top, ?Integer) -> void
     def initialize(name, capacity = CAPACITY)
       @name = name.to_s
-      @id = PicoTask.rpspinel_queue_open(@name, capacity)
+      @id = MspinelTask.mspinel_queue_open(@name, capacity)
       raise ArgumentError, "queue name too long: #{@name}" if @id == -1
       raise ArgumentError, "no room for another queue (8 at most)" if @id == -2
       raise NoMemoryError, "no memory for queue #{@name}" if @id < 0
@@ -146,7 +146,7 @@ class Task
     #: (top, ?timeout: top) -> self?
     def push(str, timeout: nil)
       s = str.to_s
-      rc = PicoTask.rpspinel_queue_send(@id, s, s.bytesize, s.encoding == Encoding::UTF_8 ? 1 : 0, ms(timeout))
+      rc = MspinelTask.mspinel_queue_send(@id, s, s.bytesize, s.encoding == Encoding::UTF_8 ? 1 : 0, ms(timeout))
       raise NoMemoryError, "no memory for a #{s.bytesize}-byte message" if rc < 0
       rc == 1 ? self : nil
     end
@@ -160,15 +160,15 @@ class Task
     # (forever when nil). Answers the String, or nil when the time ran out.
     #: (?timeout: top) -> String?
     def pop(timeout: nil)
-      s = PicoTask.rpspinel_queue_receive(@id, ms(timeout))
-      return nil if PicoTask.rpspinel_queue_got == 0
-      PicoTask.rpspinel_queue_utf8 == 1 ? s.force_encoding(Encoding::UTF_8) : s
+      s = MspinelTask.mspinel_queue_receive(@id, ms(timeout))
+      return nil if MspinelTask.mspinel_queue_got == 0
+      MspinelTask.mspinel_queue_utf8 == 1 ? s.force_encoding(Encoding::UTF_8) : s
     end
 
     # How many messages are waiting
     #: () -> Integer
     def size
-      PicoTask.rpspinel_queue_size(@id)
+      MspinelTask.mspinel_queue_size(@id)
     end
 
     #: () -> bool

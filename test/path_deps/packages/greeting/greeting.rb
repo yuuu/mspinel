@@ -3,7 +3,7 @@ require "shout"
 # A path dependency of test/path_deps/app: Ruby, a sub-feature
 # (greeting/format, format.rb beside this file) and carried C.
 module GreetingC
-  ffi_func :rpspinel_greeting_sum, %i[int int], :int
+  ffi_func :mspinel_greeting_sum, %i[int int], :int
 end
 
 module Greeting
@@ -12,6 +12,6 @@ module Greeting
   end
 
   def self.sum(a, b)
-    GreetingC.rpspinel_greeting_sum(a, b)
+    GreetingC.mspinel_greeting_sum(a, b)
   end
 end

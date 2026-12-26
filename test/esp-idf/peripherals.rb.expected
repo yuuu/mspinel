@@ -1,0 +1,12 @@
+write answers 1
+I2C's default unit: 0
+the other: 1
+ArgumentError: GPIO99: setup failed (ESP_ERR_INVALID_ARG)
+ArgumentError: GPIO1: setup failed (ESP_ERR_INVALID_ARG)
+ArgumentError: I2C2: no such unit
+ArgumentError: I2C0: setup failed (ESP_ERR_INVALID_ARG)
+ArgumentError: PWM: GPIO99 cannot output PWM
+ArgumentError: PWM: GPIO1 at 80000000 Hz: too fast for the chip
+8 outputs at 4 frequencies
+ArgumentError: PWM: GPIO1 at 5000 Hz: no LEDC timer left (4 frequencies at once)
+ArgumentError: PWM: GPIO9 finds all 8 LEDC channels taken

@@ -17,22 +17,22 @@ static int take(int *fail) {
   return err;
 }
 
-int rpspinel_spi_unit_count(void) { return 2; }
-int rpspinel_spi_unit_of(int sck) { return sck >= 0 && sck < 30 && (sck & 3) == 2 ? (sck >> 3) & 1 : -1; }
+int mspinel_spi_unit_count(void) { return 2; }
+int mspinel_spi_unit_of(int sck) { return sck >= 0 && sck < 30 && (sck & 3) == 2 ? (sck >> 3) & 1 : -1; }
 
-int rpspinel_spi_open(int unit, int sck, int copi, int cipo) {
+int mspinel_spi_open(int unit, int sck, int copi, int cipo) {
   int a[4] = { unit, sck, copi, cipo };
   memcpy(open_args, a, sizeof a);
   return take(&fail_open);
 }
 
-int rpspinel_spi_device(int unit, int frequency, int mode, int lsb_first, int cs) {
+int mspinel_spi_device(int unit, int frequency, int mode, int lsb_first, int cs) {
   int a[5] = { unit, frequency, mode, lsb_first, cs };
   memcpy(device_args, a, sizeof a);
   return take(&fail_device);
 }
 
-int rpspinel_spi_transfer(int unit, const char *tx, void *rx, int len) {
+int mspinel_spi_transfer(int unit, const char *tx, void *rx, int len) {
   (void)unit;
   transfers++;
   sent_len = len;

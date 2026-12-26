@@ -217,7 +217,7 @@ bundle exec rake test:sim TESTS=test/sim/new.rb REGEN=1  # write its snapshot
 the flash log behind `Preferences` under simulated power cuts, the DHCP
 server) with the address and undefined behaviour sanitizers.
 
-`test:sim` runs each program in `test/sim/` as a firmware on the emulated
+`test:sim` runs each program in `test/conformance/` and `test/sim/` as a firmware on the emulated
 chip and compares its output with `<name>.expected`. A line
 `# sim: <arguments>` in a program puts devices on its buses.
 

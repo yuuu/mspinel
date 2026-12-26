@@ -1,19 +1,19 @@
-# PWM, after the PWM class of the mruby /
-# mruby/c peripheral interface guide
-# (github.com/mruby/microcontroller-peripheral-interface-guide): an output
-# pin with a frequency and a duty cycle in percent. The chip
-# has one frequency for each two pins, GPIO0 and 1, 2 and 3 and so on, whose
-# duty cycles are their own; and of two pins 16 apart (GPIO0 and 16) only
-# one can be a PWM at a time. The C half is pwm.c in this package.
-module PicoPWM
-  ffi_func :rpspinel_pwm_open, [:int], :int
-  ffi_func :rpspinel_pwm_close, [:int], :void
-  ffi_func :rpspinel_pwm_set, [:int, :int, :double], :int
-  ffi_func :rpspinel_pwm_holder, [:int], :int
-  ffi_func :rpspinel_pwm_running, [:int], :int
-  ffi_func :rpspinel_pwm_slice_frequency, [:int], :int
-  ffi_func :rpspinel_pwm_in_use, [], :int
-  ffi_func :rpspinel_err_name, [:int], :str
+# PWM, after the PWM class of the mruby / mruby/c peripheral interface
+# guide (github.com/mruby/microcontroller-peripheral-interface-guide): an
+# output pin with a frequency and a duty cycle in percent. The C half is
+# each port's (include/mspinel_pwm.h, ports/).
+#
+# How many outputs there are, and how many frequencies at once, is the
+# chip's: an RP2350 has one frequency for each two pins, GPIO0 and 1, 2 and
+# 3 and so on, and of two pins 16 apart (GPIO0 and 16) only one can be a PWM
+# at a time; an ESP32-S3 has 8 outputs on any pins, at up to four
+# frequencies. What cannot be had raises ArgumentError.
+module MspinelPWM
+  ffi_func :mspinel_pwm_open, [:int], :int
+  ffi_func :mspinel_pwm_close, [:int], :void
+  ffi_func :mspinel_pwm_set, [:int, :int, :double], :int
+  ffi_func :mspinel_pwm_running, [:int], :int
+  ffi_func :mspinel_reason, [], :str
 end
 
 class PWM
@@ -24,11 +24,8 @@ class PWM
   #: (Integer, ?frequency: top, ?freq: top, ?duty: top) -> void
   def initialize(pin, frequency: nil, freq: nil, duty: nil)
     @pin = pin
-    channel = PicoPWM.rpspinel_pwm_open(pin)
-    raise ArgumentError, "GPIO#{pin} cannot output PWM" if channel == -2
-    if channel < 0
-      raise ArgumentError, "PWM: GPIO#{pin} shares its channel with GPIO#{PicoPWM.rpspinel_pwm_holder(pin)}, a PWM already"
-    end
+    channel = MspinelPWM.mspinel_pwm_open(pin)
+    raise ArgumentError, "PWM: GPIO#{pin} #{MspinelPWM.mspinel_reason}" if channel < 0
     @channel = channel
     @frequency = 0
     @duty = clamp_percent(duty.nil? ? 50 : duty)
@@ -37,12 +34,12 @@ class PWM
     begin
       run(hz.round)
     rescue ArgumentError => e
-      PicoPWM.rpspinel_pwm_close(@channel)
+      MspinelPWM.mspinel_pwm_close(@channel)
       raise e
     end
   end
 
-  # Starts the output at freq Hz (rounded to a whole Hz, 9 at least) or
+  # Starts the output at freq Hz (rounded to a whole Hz) or
   # changes the frequency, keeping the duty cycle. 0 stops it, low.
   #: (top) -> nil
   def frequency(freq)
@@ -86,15 +83,11 @@ class PWM
   end
 
   def run(hz)
-    err = PicoPWM.rpspinel_pwm_set(@channel, hz, @duty / 100.0)
+    err = MspinelPWM.mspinel_pwm_set(@channel, hz, @duty / 100.0)
     if err != 0
-      # a frequency that failed leaves the output stopped (pwm.c)
-      @frequency = 0 if PicoPWM.rpspinel_pwm_running(@channel) == 0
-      if err == PicoPWM.rpspinel_pwm_in_use
-        raise ArgumentError, "PWM: GPIO#{@pin} at #{hz} Hz: GPIO#{@pin ^ 1}'s pair runs at " \
-                             "#{PicoPWM.rpspinel_pwm_slice_frequency(@channel)} Hz"
-      end
-      raise ArgumentError, "PWM: GPIO#{@pin} at #{hz} Hz failed (#{PicoPWM.rpspinel_err_name(err)})"
+      # a frequency that failed can leave the output stopped
+      @frequency = 0 if MspinelPWM.mspinel_pwm_running(@channel) == 0
+      raise ArgumentError, "PWM: GPIO#{@pin} at #{hz} Hz: #{MspinelPWM.mspinel_reason}"
     end
     @frequency = hz
   end

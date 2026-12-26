@@ -55,22 +55,23 @@ def deps_root
   deps_mount unless ruby_dependencies.empty?
 end
 
-def container(*cmd)
+def container(*cmd, image: IMAGE, env: {})
   tty = $stdin.tty? ? ["-it"] : []
   mounts = ["-v", "#{__dir__}:/project"]
   mounts += ["-v", "#{ruby_project}:#{outside_mount}"] if outside_project?
   ruby_dependencies.each { |name, dir| mounts += ["-v", "#{dir}:#{deps_mount}/#{name}:ro"] }
   sh "docker", "run", "--rm", *tty,
      "--user", "#{Process.uid}:#{Process.gid}", "-e", "HOME=/tmp", "-e", "CCACHE_DIR=/project/.ccache",
-     *mounts, "-w", "/project", IMAGE, *cmd
+     *env.flat_map { |k, v| ["-e", "#{k}=#{v}"] },
+     *mounts, "-w", "/project", image, *cmd
 end
 
 # Builds the project for BOARD in dir; usb: with the console on USB too
 def build(dir: BUILD_DIR, usb: true)
   container "bash", "-ec", 'cmake "$@" >"$0/cmake.log" 2>&1 || { cat "$0/cmake.log"; exit 1; }; exec ninja -C "$0"',
             dir.tap { |d| mkdir_p d, verbose: false },
-            "-S", ".", "-B", dir, "-G", "Ninja", "-DPICO_BOARD=#{BOARD}", "-DCMAKE_C_COMPILER_LAUNCHER=#{CCACHE}",
-            "-DRPSPINEL_MAIN=#{ruby_main}", "-DRPSPINEL_DEPS=#{deps_root}", "-DRPSPINEL_USB_CONSOLE=#{usb ? "ON" : "OFF"}"
+            "-S", "ports/pico-sdk", "-B", dir, "-G", "Ninja", "-DPICO_BOARD=#{BOARD}", "-DCMAKE_C_COMPILER_LAUNCHER=#{CCACHE}",
+            "-DMSPINEL_MAIN=#{ruby_main}", "-DMSPINEL_DEPS=#{deps_root}", "-DMSPINEL_USB_CONSOLE=#{usb ? "ON" : "OFF"}"
 end
 
 task default: :build
@@ -82,7 +83,7 @@ task :image do
   rm_rf tree
   mkdir_p tree
   sh "git -C #{SPINEL_CHECKOUT.shellescape} archive #{SPINEL_VERSION} | tar -x -C #{tree}"
-  sh "docker", "build", "--build-context", "spinel=#{tree}", "-f", "docker/Dockerfile", "-t", IMAGE, "."
+  sh "docker", "build", "--build-context", "spinel=#{tree}", "-f", "ports/pico-sdk/docker/Dockerfile", "-t", IMAGE, "."
 end
 
 desc "Build the firmware into build/<board>/ (PROJECT=<dir> builds <dir>/main.rb in place of lib/main.rb; BOARD=pico2_w for a Pico 2 W)"
@@ -118,7 +119,7 @@ end
 # RuboCop on the host from the Gemfile.
 CLANG_FORMAT = "clang-format-20"
 
-def own_c_files = Dir["{main,components,packages,test}/**/*.{c,h}"].sort
+def own_c_files = Dir["{core,ports,packages,test}/**/*.{c,h}"].sort
 
 desc "Format our C (clang-format) and Ruby (RuboCop's Layout and Lint corrections)"
 task :format do
@@ -126,8 +127,9 @@ task :format do
   sh "bundle", "exec", "rubocop", "--autocorrect"
 end
 
-desc "Check the C and Ruby format without changing anything (what CI runs)"
+desc "Check the packages' Ruby against their contracts (tools/ffi_lint.rb), and the C and Ruby format, without changing anything (what CI runs)"
 task :lint do
+  ruby "tools/ffi_lint.rb"
   container CLANG_FORMAT, "--dry-run", "--Werror", *own_c_files
   sh "bundle", "exec", "rubocop"
 end
@@ -164,6 +166,22 @@ namespace :test do
     args << "--regen" if ENV["REGEN"] == "1"
     args.push("--timeout", ENV["TEST_TIMEOUT"]) if ENV["TEST_TIMEOUT"]
     container "ruby", "tools/sim_test.rb", *args, *ENV.fetch("TESTS", "").split
+  end
+end
+
+# The ESP-IDF port, in the image espinel's `rake image` builds
+namespace :esp do
+  esp = { image: ENV.fetch("ESP_IMAGE", "espinel-idf:v6.1"), env: { "IDF_CCACHE_ENABLE" => CCACHE.empty? ? 0 : 1, "IDF_COMPONENT_MANAGER" => 0 } }
+
+  desc "Build the firmware for an ESP32-S3 into build/esp32s3/ (PROJECT as for rake build)"
+  task :build do
+    container "idf.py", "-C", "ports/esp-idf", "-B", "/project/build/esp32s3", "-DSDKCONFIG=/project/build/esp32s3/sdkconfig",
+              "-DIDF_TARGET=esp32s3", "-DMSPINEL_MAIN=#{ruby_main}", "-DMSPINEL_DEPS=#{deps_root}", "build", **esp
+  end
+
+  desc "Run test/conformance and test/esp-idf on the ESP32-S3 that QEMU emulates (TESTS and REGEN as for rake test:sim)"
+  task :test do
+    container "ruby", "tools/qemu_test.rb", *(["--regen"] if ENV["REGEN"] == "1"), *ENV.fetch("TESTS", "").split, **esp
   end
 end
 

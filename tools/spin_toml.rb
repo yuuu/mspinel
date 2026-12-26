@@ -42,7 +42,7 @@ module RPSpinel
 
     # The project's path dependencies, and theirs, as { name => real
     # directory }. reserved names the bundled packages, which no dependency
-    # may be called (main/CMakeLists.txt checks it too).
+    # may be called (core/cmake/programs.cmake checks it too).
     def dependencies(project, reserved: [])
       found = {}
       queue = [[project, path_dependencies(project)]]

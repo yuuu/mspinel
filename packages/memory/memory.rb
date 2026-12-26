@@ -8,15 +8,15 @@
 #
 # The C half is memory.c in this package.
 module PicoMemory
-  ffi_func :rpspinel_mem_heap, [:int], :size_t
-  ffi_func :rpspinel_mem_stack_size, [], :size_t
-  ffi_func :rpspinel_mem_stack_used, [], :size_t
-  ffi_func :rpspinel_mem_stack_peak, [], :size_t
-  ffi_func :rpspinel_mem_stack_limit, [], :size_t
-  ffi_func :rpspinel_mem_gc_bytes, [], :size_t
-  ffi_func :rpspinel_mem_gc_threshold, [], :size_t
-  ffi_func :rpspinel_mem_gc_count, [], :size_t
-  ffi_func :rpspinel_mem_gc_full_count, [], :size_t
+  ffi_func :mspinel_mem_heap, [:int], :size_t
+  ffi_func :mspinel_mem_stack_size, [], :size_t
+  ffi_func :mspinel_mem_stack_used, [], :size_t
+  ffi_func :mspinel_mem_stack_peak, [], :size_t
+  ffi_func :mspinel_mem_stack_limit, [], :size_t
+  ffi_func :mspinel_mem_gc_bytes, [], :size_t
+  ffi_func :mspinel_mem_gc_threshold, [], :size_t
+  ffi_func :mspinel_mem_gc_count, [], :size_t
+  ffi_func :mspinel_mem_gc_full_count, [], :size_t
 end
 
 module Memory
@@ -25,11 +25,11 @@ module Memory
   #: () -> Hash[Symbol, Integer]
   def self.heap
     {
-      total: PicoMemory.rpspinel_mem_heap(0),
-      used: PicoMemory.rpspinel_mem_heap(2),
-      free: PicoMemory.rpspinel_mem_heap(1),
-      largest_free_block: PicoMemory.rpspinel_mem_heap(3),
-      minimum_free: PicoMemory.rpspinel_mem_heap(4)
+      total: PicoMemory.mspinel_mem_heap(0),
+      used: PicoMemory.mspinel_mem_heap(2),
+      free: PicoMemory.mspinel_mem_heap(1),
+      largest_free_block: PicoMemory.mspinel_mem_heap(3),
+      minimum_free: PicoMemory.mspinel_mem_heap(4)
     }
   end
 
@@ -38,12 +38,12 @@ module Memory
   # SystemStackError (free is what is left before it).
   #: () -> Hash[Symbol, Integer]
   def self.stack
-    used = PicoMemory.rpspinel_mem_stack_used
-    limit = PicoMemory.rpspinel_mem_stack_limit
+    used = PicoMemory.mspinel_mem_stack_used
+    limit = PicoMemory.mspinel_mem_stack_limit
     {
-      size: PicoMemory.rpspinel_mem_stack_size,
+      size: PicoMemory.mspinel_mem_stack_size,
       used: used,
-      peak: PicoMemory.rpspinel_mem_stack_peak,
+      peak: PicoMemory.mspinel_mem_stack_peak,
       limit: limit,
       free: limit > used ? limit - used : 0
     }
@@ -55,10 +55,10 @@ module Memory
   #: () -> Hash[Symbol, Integer]
   def self.gc
     {
-      bytes: PicoMemory.rpspinel_mem_gc_bytes,
-      threshold: PicoMemory.rpspinel_mem_gc_threshold,
-      count: PicoMemory.rpspinel_mem_gc_count,
-      full_count: PicoMemory.rpspinel_mem_gc_full_count
+      bytes: PicoMemory.mspinel_mem_gc_bytes,
+      threshold: PicoMemory.mspinel_mem_gc_threshold,
+      count: PicoMemory.mspinel_mem_gc_count,
+      full_count: PicoMemory.mspinel_mem_gc_full_count
     }
   end
 
@@ -85,7 +85,7 @@ module Memory
     h = heap
     s = stack
     "heap #{kb(h[:used])}/#{kb(h[:total])} (largest free #{kb(h[:largest_free_block])}) " \
-      "stack #{kb(s[:used])}/#{kb(s[:size])} (peak #{kb(s[:peak])}) gc #{PicoMemory.rpspinel_mem_gc_count}"
+      "stack #{kb(s[:used])}/#{kb(s[:size])} (peak #{kb(s[:peak])}) gc #{PicoMemory.mspinel_mem_gc_count}"
   end
 
   # bytes as kilobytes, one decimal, right-aligned in 6 columns

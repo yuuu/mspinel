@@ -1,31 +1,27 @@
 # GPIO: a pin set up as input, output or both, with its pull-up
 # or pull-down resistor on or neither, written and read as 0/1. The C half
-# is gpio.c in this package.
-#
-# A pin with PULL_DOWN set as an input alone works around the RP2350's
-# erratum E9 (its input holds itself high against the pull-down); one that
-# is an output too does not.
-module PicoGPIO
-  ffi_func :rpspinel_gpio_mode_input, [], :int
-  ffi_func :rpspinel_gpio_mode_output, [], :int
-  ffi_func :rpspinel_gpio_mode_input_output, [], :int
-  ffi_func :rpspinel_gpio_pull_none, [], :int
-  ffi_func :rpspinel_gpio_pull_up, [], :int
-  ffi_func :rpspinel_gpio_pull_down, [], :int
-  ffi_func :rpspinel_gpio_setup, [:int, :int, :int], :int
-  ffi_func :rpspinel_gpio_write, [:int, :int], :int
-  ffi_func :rpspinel_gpio_read, [:int], :int
-  ffi_func :rpspinel_err_name, [:int], :str
+# is each port's (include/mspinel_gpio.h, ports/).
+module MspinelGPIO
+  ffi_const :MSPINEL_GPIO_IN, 1
+  ffi_const :MSPINEL_GPIO_OUT, 2
+  ffi_const :MSPINEL_GPIO_IN_OUT, 3
+  ffi_const :MSPINEL_GPIO_PULL_NONE, 0
+  ffi_const :MSPINEL_GPIO_PULL_UP, 1
+  ffi_const :MSPINEL_GPIO_PULL_DOWN, 2
+  ffi_func :mspinel_gpio_setup, [:int, :int, :int], :int
+  ffi_func :mspinel_gpio_write, [:int, :int], :int
+  ffi_func :mspinel_gpio_read, [:int], :int
+  ffi_func :mspinel_err_name, [:int], :str
 end
 
 class GPIO
-  IN = PicoGPIO.rpspinel_gpio_mode_input
-  OUT = PicoGPIO.rpspinel_gpio_mode_output
-  IN_OUT = PicoGPIO.rpspinel_gpio_mode_input_output
+  IN = MspinelGPIO::MSPINEL_GPIO_IN
+  OUT = MspinelGPIO::MSPINEL_GPIO_OUT
+  IN_OUT = MspinelGPIO::MSPINEL_GPIO_IN_OUT
 
-  PULL_NONE = PicoGPIO.rpspinel_gpio_pull_none
-  PULL_UP = PicoGPIO.rpspinel_gpio_pull_up
-  PULL_DOWN = PicoGPIO.rpspinel_gpio_pull_down
+  PULL_NONE = MspinelGPIO::MSPINEL_GPIO_PULL_NONE
+  PULL_UP = MspinelGPIO::MSPINEL_GPIO_PULL_UP
+  PULL_DOWN = MspinelGPIO::MSPINEL_GPIO_PULL_DOWN
 
   HIGH = 1
   LOW = 0
@@ -35,14 +31,14 @@ class GPIO
   #: (Integer, Integer, ?Integer) -> void
   def initialize(pin, mode, pull = PULL_NONE)
     @pin = pin
-    err = PicoGPIO.rpspinel_gpio_setup(pin, mode, pull)
-    raise ArgumentError, "GPIO#{pin}: setup failed (#{PicoGPIO.rpspinel_err_name(err)})" if err != 0
+    err = MspinelGPIO.mspinel_gpio_setup(pin, mode, pull)
+    raise ArgumentError, "GPIO#{pin}: setup failed (#{MspinelGPIO.mspinel_err_name(err)})" if err != 0
   end
 
   #: (Integer) -> Integer
   def write(level)
-    err = PicoGPIO.rpspinel_gpio_write(@pin, level)
-    raise ArgumentError, "GPIO#{@pin}: write failed (#{PicoGPIO.rpspinel_err_name(err)})" if err != 0
+    err = MspinelGPIO.mspinel_gpio_write(@pin, level)
+    raise ArgumentError, "GPIO#{@pin}: write failed (#{MspinelGPIO.mspinel_err_name(err)})" if err != 0
     level
   end
 
@@ -51,7 +47,7 @@ class GPIO
   #: () -> Integer
   def low = write(LOW)
   #: () -> Integer
-  def read = PicoGPIO.rpspinel_gpio_read(@pin)
+  def read = MspinelGPIO.mspinel_gpio_read(@pin)
   #: () -> bool
   def high? = read == HIGH
 end

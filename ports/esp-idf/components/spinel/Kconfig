@@ -1,0 +1,23 @@
+menu "mspinel"
+
+config MSPINEL_STACK_CHECK
+    bool "Raise SystemStackError before the Ruby task's stack runs out"
+    default y
+    help
+        Compile the generated C with -finstrument-functions so that every
+        Ruby method checks the stack on entry and raises SystemStackError
+        near its end (core/vm/vm.c). Without it, a deep recursion runs
+        past the stack into the heap silently. The check costs time: about
+        a third on object-heavy code under QEMU, and more on small
+        recursive methods, which it keeps GCC from optimizing.
+
+config MSPINEL_TEST_MARKERS
+    bool "Mark where the Ruby program's output starts and ends"
+    default n
+    help
+        Print a line before the Ruby program starts and one with its exit
+        status after it ends, for the tests to cut the program's
+        output out of the boot log and to stop QEMU on. The test build turns
+        it on (sdkconfig.test).
+
+endmenu

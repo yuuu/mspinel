@@ -1,6 +1,6 @@
 # Runs the host tests (test/host/*_test.rb) inside the development image:
 # each is compiled by Spinel for the container's own gcc, linked with the
-# stubs in test/host/stubs/ in place of the packages' C, and run. The C
+# host ports (packages/*/ports/host/) and test/host/stubs/ in place of the packages' C, and run. The C
 # tests (test/host/c/*_test.c) are compiled with the sanitizers and run too.
 # `rake test:host` calls it; arguments name the tests to run
 # (`spi` is test/host/spi_test.rb, `heap` test/host/c/heap_test.c), all of them by default. The image
@@ -16,8 +16,10 @@ OUT = File.join(ROOT, "build-host-test")
 SPINEL_DIR = ENV.fetch("SPINEL_DIR", "/opt/spinel")
 SPINEL = File.join(SPINEL_DIR, "bin", "spinel")
 TEST_DIR = File.join(ROOT, "test", "host")
-STUBS = File.join(OUT, "librpspinel_stubs.a")
+STUBS = File.join(OUT, "libmspinel_stubs.a")
 RUN_SECONDS = 60
+# the stubs' stub.h, and the contracts they implement
+INCLUDES = [File.join(TEST_DIR, "stubs"), File.join(ROOT, "core", "include"), *Dir[File.join(ROOT, "packages", "**", "include")]].map { |d| "-I#{d}" }
 
 def run!(*cmd, chdir: ROOT)
   out, status = Open3.capture2e(*cmd, chdir: chdir)
@@ -30,9 +32,9 @@ end
 def stubs
   dir = File.join(OUT, "stubs")
   FileUtils.mkdir_p(dir)
-  objs = Dir[File.join(TEST_DIR, "stubs", "*.c")].sort.map do |src|
+  objs = (Dir[File.join(TEST_DIR, "stubs", "*.c")] + Dir[File.join(ROOT, "packages", "**", "ports", "host", "*.c")]).sort.map do |src|
     obj = File.join(dir, "#{File.basename(src, ".c")}.o")
-    run!("cc", "-c", "-O1", "-Wall", "-Werror", src, "-o", obj)
+    run!("cc", "-c", "-O1", "-Wall", "-Werror", *INCLUDES, src, "-o", obj)
     obj
   end
   FileUtils.rm_f(STUBS)

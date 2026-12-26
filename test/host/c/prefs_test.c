@@ -1,11 +1,11 @@
-/* packages/preferences/prefs_log.c on the host, over an array that behaves
+/* packages/preferences/ports/pico-sdk/prefs_log.c on the host, over an array that behaves
    as NOR flash does (programming only clears bits), first against a table
    of what was written, then with the power cut in the middle of each erase
    and page program of a write. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../../packages/preferences/prefs_log.c"
+#include "../../../packages/preferences/ports/pico-sdk/prefs_log.c"
 
 static uint8_t flash[PREFS_SIZE];
 static int budget = -1; /* flash operations until the power goes, or -1 */

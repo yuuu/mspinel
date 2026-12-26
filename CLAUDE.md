@@ -10,8 +10,7 @@ belongs in both. Usage is in README.md.
 - Write everything in this repository in English: code, comments, commit
   messages, docs.
 - Do not modify the Spinel checkout (`../spinel`, `/opt/spinel` in the
-  container). Supply what is missing from `components/spinel/port/`, and
-  look in Spinel's `lib/newlib/` first.
+  container). Supply what is missing from `ports/<sdk>/`, and look in Spinel's `lib/newlib/` first.
 - Build and run only through the Rake tasks (`bundle exec rake -T`), which
   run in the Docker image; `rake flash` and `rake monitor` run on the host.
 - Run `rake format` before committing. RuboCop has Layout and Lint only:
@@ -22,32 +21,55 @@ belongs in both. Usage is in README.md.
 
 - `Rakefile`: host-side tasks. `build/<board>/` per `BOARD`;
   `build/<board>-sim/` is the same without the USB console, for `rake sim`.
-  Every build passes `RPSPINEL_MAIN` and `RPSPINEL_DEPS`, so a cached value
+  Every build passes `MSPINEL_MAIN` and `MSPINEL_DEPS`, so a cached value
   never outlives the call. `tools/spin_toml.rb` reads a project's path
   dependencies, `tools/pico.rb` is flash and monitor.
-- `docker/Dockerfile`: the toolchain, SDK, FreeRTOS, picotool, rp2350sim and
-  Spinel, each pinned.
-- `CMakeLists.txt`: the options (`RPSPINEL_STACK_CHECK`,
-  `RPSPINEL_USB_CONSOLE`, `RPSPINEL_TEST_MARKERS`, `RPSPINEL_HOSTNAME`).
-- `main/`: compiles every program (the entry point and each `tasks/*.rb`)
-  to C and links each into a VM, one relocatable object with its own copy of
-  Spinel's runtime and every symbol local but `rpspinel_vm_<name>_run`.
-  `main.c` starts the console and the main VM.
-- `components/spinel/`: the runtime and the VMs.
-  - `vms.c`: the table of VMs and their FreeRTOS tasks. `vm/vm.c`: linked
-    into each VM (exit handlers, `malloc` under pressure, the GC's budget,
-    the stack check).
-  - `port/`: linked once. `heap.c` the firmware's one heap (`malloc` and
-    `pvPortMalloc`); `console.c` stdin and stdout, a line buffer per task;
-    `locks.c` picolibc's locks; `sp_pico.c` the POSIX calls; `sockets.c`
-    lwIP under the socket calls; `radio.c` the CYW43 driver's start;
-    `err.c` the names of the SDK's error codes.
+- `core/`: what no SDK is named in, prefixed `mspinel_` (this layout is the
+  prototype of mspinel, which espinel and rpspinel are to become).
+  - `include/mspinel_os.h`: what core asks of the RTOS and the C library
+    (threads, a lock, semaphores, queues, the heap). Each port implements
+    it (`port/os.c`). `mspinel_vm.h`: the table of VMs. `mspinel_err.h`:
+    error names, and `mspinel_fail`, which keeps a failure's text for the
+    calling program.
+  - `vm/vms.c`: the table of VMs and their threads. `vm/vm.c`: linked into
+    each VM (exit handlers, `malloc` under pressure, the GC's budget, the
+    stack check). `vm/err.c`.
+  - `cmake/`: `runtime.cmake` (Spinel's sources), `programs.cmake` (the
+    programs, the table of VMs, the packages' C for `MSPINEL_PORT`),
+    `vms.cmake` (compiles each program to C and links it into a VM, one
+    relocatable object with its own copy of the runtime and every symbol
+    local but `mspinel_vm_<name>_run`), `check_ports.cmake` (stops the
+    build on a package without C for the port).
+- `ports/<sdk>/`: a project as that SDK wants one, which includes
+  `core/cmake/`.
+- `ports/pico-sdk/`: the RP2350. `CMakeLists.txt` has the options
+  (`MSPINEL_STACK_CHECK`, `MSPINEL_USB_CONSOLE`, `MSPINEL_TEST_MARKERS`,
+  `MSPINEL_HOSTNAME`), `docker/Dockerfile` the toolchain, SDK, FreeRTOS,
+  picotool, rp2350sim and Spinel, each pinned, and `main/main.c` starts the
+  console and the main VM. `spinel/`:
+  - `port/`: linked once. `os.c` is `mspinel_os.h`; `heap.c` the firmware's
+    one heap (`malloc` and `pvPortMalloc`); `console.c` stdin and stdout, a
+    line buffer per task; `locks.c` picolibc's locks; `sp_pico.c` the POSIX
+    calls; `sockets.c` lwIP under the socket calls; `radio.c` the CYW43
+    driver's start; `err.c` the names of the SDK's error codes.
   - `config/`: `FreeRTOSConfig.h`, `lwipopts.h`.
-- `packages/<name>/`: `require "<name>"`. Their C is linked once and called
+- `ports/esp-idf/`: the ESP32-S3, with gpio, i2c, pwm and task alone so far.
+  `port/` is espinel's (its commit 7919890) but for `os.c`. `rake esp:build`
+  and `rake esp:test` run in the image espinel's `rake image` builds.
+- `packages/<name>/`: `require "<name>"`. `<name>.rb` is every port's: what
+  differs between chips it asks the C side, and it never branches on one.
+  `include/mspinel_<name>.h` is the contract, `ports/<sdk>/` its C for one
+  SDK (`ports/host/` for the host tests), and C beside the `.rb` is
+  everyone's. gpio, i2c and pwm are so; the rest have the RP2350's C in
+  `ports/pico-sdk/` and no contract yet. `tools/ffi_lint.rb` holds the Ruby
+  to the contract. Their C is linked once and called
   by every VM, so it names none of Spinel's globals, and what it keeps for
-  one program goes through `rpspinel_vm_local`. Two programs may call it at
+  one program goes through `mspinel_vm_local`. Two programs may call it at
   once.
-- `test/host/`, `test/host/c/`, `test/sim/`: see README's Tests. The stubs
+- `test/conformance/`: what every port must pass with the same snapshots
+  (`rake test:sim` and `rake esp:test` both run it). `test/sim/` is the
+  RP2350's, `test/esp-idf/` the ESP32-S3's.
+- `test/host/`, `test/host/c/`: see README's Tests. The stubs
   answer the SDK's codes (`stubs/stub.h`).
 
 ## Things to know

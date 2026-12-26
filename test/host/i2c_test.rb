@@ -1,4 +1,4 @@
-# The Ruby side of the i2c package over test/host/stubs/i2c_stub.c: what it
+# The Ruby side of the i2c package over packages/i2c/ports/host/i2c.c: what it
 # hands the C functions, and how their errors surface.
 require "i2c"
 require_relative "support/assert"

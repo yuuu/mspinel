@@ -1,8 +1,8 @@
-/* components/spinel/port/heap.c on the host: random malloc, realloc,
+/* ports/pico-sdk/spinel/port/heap.c on the host: random malloc, realloc,
    memalign and free against what each block should hold, and the whole
    heap back in one block when everything is freed. */
-#define RPSPINEL_HEAP_TEST 1
-#include "../../../components/spinel/port/heap.c"
+#define MSPINEL_HEAP_TEST 1
+#include "../../../ports/pico-sdk/spinel/port/heap.c"
 #undef malloc
 #undef free
 #undef realloc
@@ -10,7 +10,7 @@
 #include <stdio.h>
 
 static _Alignas(16) char region[400 * 1024];
-void rpspinel_heap_test_region(char **start, char **end) {
+void mspinel_heap_test_region(char **start, char **end) {
   *start = region + 4;
   *end = region + sizeof region - 12;
 }
@@ -42,7 +42,7 @@ static unsigned rnd(void) {
 /* every block in turn, by address: sizes, flags and no two free side by side */
 static int consistent(void) {
   char *start, *end;
-  rpspinel_heap_test_region(&start, &end);
+  mspinel_heap_test_region(&start, &end);
   block *b = (block *)((((uintptr_t)start + HEAD + ALIGN - 1) & ~(uintptr_t)(ALIGN - 1)) - HEAD);
   size_t used = 0, total = 0;
   int prev_used = 1;
@@ -61,8 +61,8 @@ static int consistent(void) {
 }
 
 int main(void) {
-  rpspinel_heap_info at_start, info;
-  rpspinel_heap_get_info(&at_start);
+  mspinel_heap_info at_start, info;
+  mspinel_heap_get_info(&at_start);
   int refused = 0;
   for (int step = 0; step < 2000000; step++) {
     int i = (int)(rnd() % SLOTS);
@@ -99,7 +99,7 @@ int main(void) {
   if (!refused) return fail("the heap never filled up: the test is too small");
   for (int i = 0; i < SLOTS; i++) heap_test_free(slots[i].p);
   if (!consistent()) return fail("the blocks do not add up at the end");
-  rpspinel_heap_get_info(&info);
+  mspinel_heap_get_info(&info);
   if (info.used != 0 || info.largest != at_start.largest) return fail("the heap did not come back whole");
   /* the largest malloc promised is the largest there is */
   void *p = heap_test_malloc(info.largest);

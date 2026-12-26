@@ -3,14 +3,14 @@
 # times over keeps the values in force.
 require "preferences"
 
-store = Preferences.new("rpspinel_test")
+store = Preferences.new("mspinel_test")
 store.delete("greeting")
 p store["greeting"]
 store["greeting"] = "hello, flash"
 p store["greeting"]
 store["greeting"] = "overwritten"
 p store["greeting"]
-p Preferences.new("rpspinel_test")["greeting"]
+p Preferences.new("mspinel_test")["greeting"]
 store.delete("greeting")
 p store["greeting"]
 store.delete("greeting")

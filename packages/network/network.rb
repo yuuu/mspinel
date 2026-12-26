@@ -6,31 +6,31 @@
 # board without Wi-Fi, init answers false. The C half is network.c in this
 # package.
 module PicoNetwork
-  ffi_func :rpspinel_err_name, [:int], :str
-  ffi_func :rpspinel_net_ipv4, [:int, :int], :str
-  ffi_func :rpspinel_net_up, [:int], :int
-  ffi_func :rpspinel_net_dhcp_supplied, [:int], :int
-  ffi_func :rpspinel_wifi_auth_open, [], :int
-  ffi_func :rpspinel_wifi_auth_wpa_psk, [], :int
-  ffi_func :rpspinel_wifi_auth_wpa2_psk, [], :int
-  ffi_func :rpspinel_wifi_auth_wpa_wpa2_psk, [], :int
-  ffi_func :rpspinel_wifi_auth_wpa3_psk, [], :int
-  ffi_func :rpspinel_wifi_init, [:str], :int
-  ffi_func :rpspinel_wifi_initialized, [], :int
-  ffi_func :rpspinel_wifi_connect, [:str, :str, :int, :int], :int
-  ffi_func :rpspinel_wifi_disconnect, [], :int
-  ffi_func :rpspinel_wifi_link_status, [], :int
-  ffi_func :rpspinel_wifi_start_ap, [:str, :str, :int, :int], :int
-  ffi_func :rpspinel_wifi_stop_ap, [], :int
-  ffi_func :rpspinel_wifi_ap_on, [], :int
-  ffi_func :rpspinel_wifi_ap_stations, [], :int
+  ffi_func :mspinel_err_name, [:int], :str
+  ffi_func :mspinel_net_ipv4, [:int, :int], :str
+  ffi_func :mspinel_net_up, [:int], :int
+  ffi_func :mspinel_net_dhcp_supplied, [:int], :int
+  ffi_func :mspinel_wifi_auth_open, [], :int
+  ffi_func :mspinel_wifi_auth_wpa_psk, [], :int
+  ffi_func :mspinel_wifi_auth_wpa2_psk, [], :int
+  ffi_func :mspinel_wifi_auth_wpa_wpa2_psk, [], :int
+  ffi_func :mspinel_wifi_auth_wpa3_psk, [], :int
+  ffi_func :mspinel_wifi_init, [:str], :int
+  ffi_func :mspinel_wifi_initialized, [], :int
+  ffi_func :mspinel_wifi_connect, [:str, :str, :int, :int], :int
+  ffi_func :mspinel_wifi_disconnect, [], :int
+  ffi_func :mspinel_wifi_link_status, [], :int
+  ffi_func :mspinel_wifi_start_ap, [:str, :str, :int, :int], :int
+  ffi_func :mspinel_wifi_stop_ap, [], :int
+  ffi_func :mspinel_wifi_ap_on, [], :int
+  ffi_func :mspinel_wifi_ap_stations, [], :int
 
   # network.c's interface numbers
   WIFI = 0
   WIFI_AP = 1
 
   def self.address(ifc, which)
-    addr = PicoNetwork.rpspinel_net_ipv4(ifc, which)
+    addr = PicoNetwork.mspinel_net_ipv4(ifc, which)
     addr.empty? ? nil : addr
   end
 
@@ -40,7 +40,7 @@ module PicoNetwork
     return true if rc == 0
     return false if rc == 1
     raise Network::ConnectTimeout, "#{what}: connection timeout" if rc == 2
-    raise IOError, "#{what}: #{PicoNetwork.rpspinel_err_name(rc)}"
+    raise IOError, "#{what}: #{PicoNetwork.mspinel_err_name(rc)}"
   end
 end
 
@@ -51,11 +51,11 @@ module Network
   class WiFi
     # the security to join a network with
     class Auth
-      OPEN = PicoNetwork.rpspinel_wifi_auth_open
-      WPA_TKIP_PSK = PicoNetwork.rpspinel_wifi_auth_wpa_psk
-      WPA2_AES_PSK = PicoNetwork.rpspinel_wifi_auth_wpa2_psk
-      WPA2_MIXED_PSK = PicoNetwork.rpspinel_wifi_auth_wpa_wpa2_psk
-      WPA3_PSK = PicoNetwork.rpspinel_wifi_auth_wpa3_psk
+      OPEN = PicoNetwork.mspinel_wifi_auth_open
+      WPA_TKIP_PSK = PicoNetwork.mspinel_wifi_auth_wpa_psk
+      WPA2_AES_PSK = PicoNetwork.mspinel_wifi_auth_wpa2_psk
+      WPA2_MIXED_PSK = PicoNetwork.mspinel_wifi_auth_wpa_wpa2_psk
+      WPA3_PSK = PicoNetwork.mspinel_wifi_auth_wpa3_psk
     end
 
     LINK_DOWN = 0
@@ -69,29 +69,29 @@ module Network
     #: (?String?, ?force: bool) -> bool
     def self.init(country = nil, force: false)
       return true if initialized?
-      err = PicoNetwork.rpspinel_wifi_init(country)
+      err = PicoNetwork.mspinel_wifi_init(country)
       return true if err == 0
-      puts "Network::WiFi.init failed: #{PicoNetwork.rpspinel_err_name(err)}"
+      puts "Network::WiFi.init failed: #{PicoNetwork.mspinel_err_name(err)}"
       false
     end
 
     #: () -> bool
     def self.initialized?
-      PicoNetwork.rpspinel_wifi_initialized != 0
+      PicoNetwork.mspinel_wifi_initialized != 0
     end
 
     # Joins ssid and waits up to timeout seconds for DHCP's address
     #: (String, String?, Integer, ?top) -> bool
     def self.connect_timeout(ssid, password, auth, timeout = 60)
       init unless initialized?
-      rc = PicoNetwork.rpspinel_wifi_connect(ssid, password, auth, (timeout * 1000).to_i)
+      rc = PicoNetwork.mspinel_wifi_connect(ssid, password, auth, (timeout * 1000).to_i)
       PicoNetwork.connected(rc, "Wi-Fi #{ssid}")
     end
 
     # Leaves the network (an AccessPoint stays up)
     #: () -> bool
     def self.disconnect
-      PicoNetwork.rpspinel_wifi_disconnect == 0
+      PicoNetwork.mspinel_wifi_disconnect == 0
     end
 
     # connect_timeout turns the station on (beside an AccessPoint, if one is up)
@@ -102,7 +102,7 @@ module Network
 
     #: () -> Integer
     def self.tcpip_link_status
-      PicoNetwork.rpspinel_wifi_link_status
+      PicoNetwork.mspinel_wifi_link_status
     end
 
     #: () -> String
@@ -130,7 +130,7 @@ module Network
 
     #: () -> bool
     def self.dhcp_supplied?
-      PicoNetwork.rpspinel_net_dhcp_supplied(PicoNetwork::WIFI) != 0
+      PicoNetwork.mspinel_net_dhcp_supplied(PicoNetwork::WIFI) != 0
     end
 
     # The chip as an access point: others join it and get an address from
@@ -156,25 +156,25 @@ module Network
           raise ArgumentError, "Wi-Fi access point: max_connections 1 to 8"
         end
 
-        err = PicoNetwork.rpspinel_wifi_start_ap(ssid, pw, channel, max_connections)
+        err = PicoNetwork.mspinel_wifi_start_ap(ssid, pw, channel, max_connections)
         return true if err == 0
-        raise IOError, "Wi-Fi access point #{ssid}: #{PicoNetwork.rpspinel_err_name(err)}"
+        raise IOError, "Wi-Fi access point #{ssid}: #{PicoNetwork.mspinel_err_name(err)}"
       end
 
       #: () -> bool
       def self.stop
-        PicoNetwork.rpspinel_wifi_stop_ap == 0
+        PicoNetwork.mspinel_wifi_stop_ap == 0
       end
 
       #: () -> bool
       def self.started?
-        PicoNetwork.rpspinel_wifi_ap_on != 0
+        PicoNetwork.mspinel_wifi_ap_on != 0
       end
 
       # how many stations have joined it
       #: () -> Integer
       def self.station_count
-        PicoNetwork.rpspinel_wifi_ap_stations
+        PicoNetwork.mspinel_wifi_ap_stations
       end
 
       #: () -> String?

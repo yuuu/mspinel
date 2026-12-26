@@ -5,12 +5,12 @@ require "pwm"
 # how much of the time the pin is high, in percent, to the nearest 5
 def high_percent(pin, samples = 30_000)
   high = 0
-  samples.times { high += PicoGPIO.rpspinel_gpio_read(pin) }
+  samples.times { high += MspinelGPIO.mspinel_gpio_read(pin) }
   ((high * 20.0 / samples).round * 5)
 end
 
-module PicoGPIO
-  ffi_func :rpspinel_gpio_read, [:int], :int
+module MspinelGPIO
+  ffi_func :mspinel_gpio_read, [:int], :int
 end
 
 a = PWM.new(2, frequency: 10_007, duty: 25)

@@ -1,7 +1,7 @@
-/* rpspinel_err_name for the host: the names of the codes the stubs answer. */
+/* mspinel_err_name for the host: the names of the codes the stubs answer. */
 #include "stub.h"
 
-const char *rpspinel_err_name(int err) {
+const char *mspinel_err_name(int err) {
   switch (err) {
   case PICO_OK: return "PICO_OK";
   case PICO_ERROR_GENERIC: return "PICO_ERROR_GENERIC";

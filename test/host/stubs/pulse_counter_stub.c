@@ -10,7 +10,7 @@ static int used[UNITS], counting[UNITS], counts[UNITS];
 static int setup_args[4];
 static int fail_setup, closes;
 
-int rpspinel_pulse_counter_new(void) {
+int mspinel_pulse_counter_new(void) {
   for (int s = 0; s < UNITS; s++) {
     if (!used[s]) {
       used[s] = 1;
@@ -20,13 +20,13 @@ int rpspinel_pulse_counter_new(void) {
   return -1;
 }
 
-void rpspinel_pulse_counter_close(int s) {
+void mspinel_pulse_counter_close(int s) {
   if (s < 0 || s >= UNITS || !used[s]) return;
   used[s] = counting[s] = counts[s] = 0;
   closes++;
 }
 
-int rpspinel_pulse_counter_setup(int s, int pin_a, int pin_b, int glitch_ns, int pull_up) {
+int mspinel_pulse_counter_setup(int s, int pin_a, int pin_b, int glitch_ns, int pull_up) {
   setup_args[0] = pin_a;
   setup_args[1] = pin_b;
   setup_args[2] = glitch_ns;
@@ -37,15 +37,15 @@ int rpspinel_pulse_counter_setup(int s, int pin_a, int pin_b, int glitch_ns, int
   return err;
 }
 
-int rpspinel_pulse_counter_count(int s) { return counting[s] ? counts[s] : 0; }
+int mspinel_pulse_counter_count(int s) { return counting[s] ? counts[s] : 0; }
 
-int rpspinel_pulse_counter_clear(int s) {
+int mspinel_pulse_counter_clear(int s) {
   if (!counting[s]) return PICO_ERROR_INVALID_STATE;
   counts[s] = 0;
   return PICO_OK;
 }
 
-int rpspinel_pulse_counter_none_left(void) { return PICO_ERROR_INSUFFICIENT_RESOURCES; }
+int mspinel_pulse_counter_none_left(void) { return PICO_ERROR_INSUFFICIENT_RESOURCES; }
 
 /* test-only */
 void stub_pulse_counter_turn(int s, int delta) { counts[s] += delta; }

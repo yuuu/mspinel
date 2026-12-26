@@ -3,16 +3,19 @@
 # (github.com/mruby/microcontroller-peripheral-interface-guide): 7-bit
 # addresses, write, read and write-then-read, plus a bus scan. The guide's
 # low-level methods (send_start, raw_read and the rest) are left out: the
-# driver runs whole transactions. The C half is i2c.c in this package.
-module PicoI2C
-  ffi_func :rpspinel_i2c_port_count, [], :int
-  ffi_func :rpspinel_i2c_unit_of, [:int, :int], :int
-  ffi_func :rpspinel_i2c_open, [:int, :int, :int, :int], :int
-  ffi_func :rpspinel_i2c_write, [:int, :int, :str, :int, :int], :int
-  ffi_func :rpspinel_i2c_read, [:int, :int, :str, :int, :ptr, :int, :int], :int
-  ffi_func :rpspinel_i2c_probe, [:int, :int, :int], :int
-  ffi_func :rpspinel_i2c_not_found, [], :int
-  ffi_func :rpspinel_err_name, [:int], :str
+# driver runs whole transactions. The C half is each port's
+# (include/mspinel_i2c.h, ports/).
+module MspinelI2C
+  ffi_const :MSPINEL_I2C_ANY_UNIT, -1
+  ffi_const :MSPINEL_I2C_NO_UNIT, -1
+  ffi_const :MSPINEL_I2C_BAD_PINS, -2
+  ffi_const :MSPINEL_I2C_NO_DEVICE, 1
+  ffi_func :mspinel_i2c_unit_for, [:int, :int, :int], :int
+  ffi_func :mspinel_i2c_open, [:int, :int, :int, :int], :int
+  ffi_func :mspinel_i2c_write, [:int, :int, :str, :int, :int], :int
+  ffi_func :mspinel_i2c_read, [:int, :int, :str, :int, :ptr, :int, :int], :int
+  ffi_func :mspinel_i2c_probe, [:int, :int, :int], :int
+  ffi_func :mspinel_err_name, [:int], :str
 end
 
 class I2C
@@ -24,26 +27,26 @@ class I2C
   attr_reader :unit, :frequency #: Integer
 
   # I2C.new(scl_pin: 5, sda_pin: 4) at 100 kHz, or
-  # I2C.new(1, frequency: 400_000, scl_pin: 3, sda_pin: 2). The chip wires
-  # each unit to pins of its own, an even one for SDA and an odd one for
-  # SCL: GPIO0/1, 4/5, 8/9 and so on are unit 0's, GPIO2/3, 6/7, 10/11 and
-  # so on unit 1's. So the pins tell the unit, which may be left out.
+  # I2C.new(1, frequency: 400_000, scl_pin: 3, sda_pin: 2). The unit may be
+  # left out: where the chip wires each unit to pins of its own the pins
+  # tell it, and elsewhere it is 0. On an RP2350 SDA is on an even pin and
+  # SCL on the odd one after: GPIO0/1, 4/5, 8/9 and so on are unit 0's,
+  # GPIO2/3, 6/7, 10/11 and so on unit 1's. An ESP32 takes any pins.
   #: (?Integer?, ?unit: Integer?, ?frequency: Integer, ?freq: Integer?, ?scl_pin: Integer?,
   #   ?sda_pin: Integer?) -> void
   def initialize(id = nil, unit: nil, frequency: 100_000, freq: nil,
                  scl_pin: nil, sda_pin: nil)
     raise ArgumentError, "I2C: scl_pin and sda_pin are required" if scl_pin.nil? || sda_pin.nil?
-    wired = PicoI2C.rpspinel_i2c_unit_of(scl_pin, sda_pin)
-    @unit = unit || id || wired
-    if @unit >= PicoI2C.rpspinel_i2c_port_count || (@unit < 0 && wired >= 0)
-      raise ArgumentError, "I2C#{@unit}: no such unit"
-    end
-    if wired < 0 || wired != @unit
-      raise ArgumentError, "I2C: GPIO#{scl_pin} and GPIO#{sda_pin} are not the SCL and SDA of #{@unit < 0 ? "one unit" : "unit #{@unit}"}"
+    given = unit || id
+    raise ArgumentError, "I2C#{given}: no such unit" if !given.nil? && given < 0
+    @unit = MspinelI2C.mspinel_i2c_unit_for(given || MspinelI2C::MSPINEL_I2C_ANY_UNIT, scl_pin, sda_pin)
+    raise ArgumentError, "I2C#{given}: no such unit" if @unit == MspinelI2C::MSPINEL_I2C_NO_UNIT
+    if @unit == MspinelI2C::MSPINEL_I2C_BAD_PINS
+      raise ArgumentError, "I2C: GPIO#{scl_pin} and GPIO#{sda_pin} are not the SCL and SDA of #{given.nil? ? "one unit" : "unit #{given}"}"
     end
     @frequency = freq || frequency
-    err = PicoI2C.rpspinel_i2c_open(@unit, scl_pin, sda_pin, @frequency)
-    raise ArgumentError, "I2C#{@unit}: setup failed (#{PicoI2C.rpspinel_err_name(err)})" if err != 0
+    err = MspinelI2C.mspinel_i2c_open(@unit, scl_pin, sda_pin, @frequency)
+    raise ArgumentError, "I2C#{@unit}: setup failed (#{MspinelI2C.mspinel_err_name(err)})" if err != 0
   end
 
   # Reads read_bytes bytes from the device at i2c_adrs_7. Bytes given after
@@ -56,7 +59,7 @@ class I2C
     return "".b if read_bytes == 0
     out = pack(param)
     buf = IO::Buffer.new(read_bytes)
-    err = PicoI2C.rpspinel_i2c_read(@unit, i2c_adrs_7, out, out.bytesize, buf, read_bytes, TIMEOUT_MS)
+    err = MspinelI2C.mspinel_i2c_read(@unit, i2c_adrs_7, out, out.bytesize, buf, read_bytes, TIMEOUT_MS)
     check(err, "read from", i2c_adrs_7)
     buf.get_string(0, read_bytes)
   end
@@ -69,26 +72,24 @@ class I2C
     check_address(i2c_adrs_7)
     data = pack(outputs)
     err = if data.bytesize == 0
-            PicoI2C.rpspinel_i2c_probe(@unit, i2c_adrs_7, TIMEOUT_MS)
+            MspinelI2C.mspinel_i2c_probe(@unit, i2c_adrs_7, TIMEOUT_MS)
           else
-            PicoI2C.rpspinel_i2c_write(@unit, i2c_adrs_7, data, data.bytesize, TIMEOUT_MS)
+            MspinelI2C.mspinel_i2c_write(@unit, i2c_adrs_7, data, data.bytesize, TIMEOUT_MS)
           end
     check(err, "write to", i2c_adrs_7)
     data.bytesize
   end
 
-  # The addresses from 0x08 to 0x77 a device answers with an ACK. A byte is
-  # read from each: the controller cannot send an address alone.
+  # The addresses from 0x08 to 0x77 a device answers with an ACK.
   #: () -> Array[Integer]
   def scan
-    not_found = PicoI2C.rpspinel_i2c_not_found
     found = []
     (0x08..0x77).each do |addr|
-      err = PicoI2C.rpspinel_i2c_probe(@unit, addr, SCAN_TIMEOUT_MS)
+      err = MspinelI2C.mspinel_i2c_probe(@unit, addr, SCAN_TIMEOUT_MS)
       if err == 0
         found << addr
-      elsif err != not_found
-        raise IOError, "I2C#{@unit}: scan failed at 0x#{addr.to_s(16)} (#{PicoI2C.rpspinel_err_name(err)})"
+      elsif err != MspinelI2C::MSPINEL_I2C_NO_DEVICE
+        raise IOError, "I2C#{@unit}: scan failed at 0x#{addr.to_s(16)} (#{MspinelI2C.mspinel_err_name(err)})"
       end
     end
     found
@@ -102,7 +103,8 @@ class I2C
 
   def check(err, what, addr)
     return if err == 0
-    raise IOError, "I2C#{@unit}: #{what} 0x#{addr.to_s(16)} failed (#{PicoI2C.rpspinel_err_name(err)})"
+    raise IOError, "I2C#{@unit}: no device answers at 0x#{addr.to_s(16)}" if err == MspinelI2C::MSPINEL_I2C_NO_DEVICE
+    raise IOError, "I2C#{@unit}: #{what} 0x#{addr.to_s(16)} failed (#{MspinelI2C.mspinel_err_name(err)})"
   end
 
   def pack(outputs)

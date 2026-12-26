@@ -8,9 +8,9 @@
 #
 # A board without one raises IOError. The C half is led.c in this package.
 module PicoLED
-  ffi_func :rpspinel_led_init, [], :int
-  ffi_func :rpspinel_led_put, [:int], :void
-  ffi_func :rpspinel_err_name, [:int], :str
+  ffi_func :mspinel_led_init, [], :int
+  ffi_func :mspinel_led_put, [:int], :void
+  ffi_func :mspinel_err_name, [:int], :str
 end
 
 module LED
@@ -28,9 +28,9 @@ module LED
 
   #: (bool) -> bool
   def self.write(lit)
-    err = PicoLED.rpspinel_led_init
-    raise IOError, "LED: #{PicoLED.rpspinel_err_name(err)}" if err != 0
-    PicoLED.rpspinel_led_put(lit ? 1 : 0)
+    err = PicoLED.mspinel_led_init
+    raise IOError, "LED: #{PicoLED.mspinel_err_name(err)}" if err != 0
+    PicoLED.mspinel_led_put(lit ? 1 : 0)
     @on = lit
   end
 end

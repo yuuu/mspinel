@@ -1,0 +1,4 @@
+# termios (io/console's IO#raw and IO#noecho); off by default since v6.0
+CONFIG_VFS_SUPPORT_TERMIOS=y
+# A 1.5 MB app partition in place of 1 MB (still within 2 MB of flash)
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y

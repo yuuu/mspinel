@@ -14,7 +14,7 @@ on their notice requirements. The paths are in the development image.
 | [picolibc](https://github.com/picolibc/picolibc) | BSD and similar | `/usr/share/doc/picolibc-arm-none-eabi/copyright` |
 | [Spinel](https://github.com/matz/spinel), the runtime | MIT | `/opt/spinel/LICENSE` |
 
-`packages/pulse_counter/pulse_counter.c` carries the quadrature encoder
+`packages/pulse_counter/ports/pico-sdk/pulse_counter.c` carries the quadrature encoder
 program of [pico-examples](https://github.com/raspberrypi/pico-examples),
 under BSD-3-Clause:
 

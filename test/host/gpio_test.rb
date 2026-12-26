@@ -1,4 +1,4 @@
-# The Ruby side of the gpio package over test/host/stubs/gpio_stub.c.
+# The Ruby side of the gpio package over packages/gpio/ports/host/gpio.c.
 require "gpio"
 require_relative "support/assert"
 
@@ -12,7 +12,7 @@ PICO_ERROR_INVALID_ARG = -5
 
 def setup_args = (0..2).map { |i| GPIOStub.stub_gpio_setup_arg(i) }
 
-test("the mode and pull constants come from the C side") do
+test("the mode and pull constants are the contract's") do
   assert_equal [1, 2, 3], [GPIO::IN, GPIO::OUT, GPIO::IN_OUT]
   assert_equal [0, 1, 2], [GPIO::PULL_NONE, GPIO::PULL_UP, GPIO::PULL_DOWN]
 end

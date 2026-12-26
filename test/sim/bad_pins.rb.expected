@@ -1,7 +1,7 @@
 ArgumentError: GPIO99: setup failed (PICO_ERROR_INVALID_ARG)
 ArgumentError: GPIO-1: setup failed (PICO_ERROR_INVALID_ARG)
 ArgumentError: GPIO1: setup failed (PICO_ERROR_INVALID_ARG)
-ArgumentError: GPIO99 cannot output PWM
+ArgumentError: PWM: GPIO99 cannot output PWM
 ArgumentError: I2C: GPIO99 and GPIO4 are not the SCL and SDA of one unit
 ArgumentError: I2C: GPIO4 and GPIO5 are not the SCL and SDA of one unit
 ArgumentError: I2C0: setup failed (PICO_ERROR_INVALID_ARG)

@@ -6,13 +6,13 @@
 # (eight on a Pico 2 W, whose Wi-Fi has a PIO block). The C half is
 # pulse_counter.c in this package.
 module PicoPulseCounter
-  ffi_func :rpspinel_pulse_counter_new, [], :int
-  ffi_func :rpspinel_pulse_counter_setup, [:int, :int, :int, :int, :int], :int
-  ffi_func :rpspinel_pulse_counter_close, [:int], :void
-  ffi_func :rpspinel_pulse_counter_count, [:int], :int
-  ffi_func :rpspinel_pulse_counter_clear, [:int], :int
-  ffi_func :rpspinel_pulse_counter_none_left, [], :int
-  ffi_func :rpspinel_err_name, [:int], :str
+  ffi_func :mspinel_pulse_counter_new, [], :int
+  ffi_func :mspinel_pulse_counter_setup, [:int, :int, :int, :int, :int], :int
+  ffi_func :mspinel_pulse_counter_close, [:int], :void
+  ffi_func :mspinel_pulse_counter_count, [:int], :int
+  ffi_func :mspinel_pulse_counter_clear, [:int], :int
+  ffi_func :mspinel_pulse_counter_none_left, [], :int
+  ffi_func :mspinel_err_name, [:int], :str
 end
 
 class PulseCounter
@@ -29,15 +29,15 @@ class PulseCounter
   def initialize(pin_a, pin_b, glitch_ns: 1000, pull_up: true)
     @pin_a = pin_a
     @pin_b = pin_b
-    slot = PicoPulseCounter.rpspinel_pulse_counter_new
+    slot = PicoPulseCounter.mspinel_pulse_counter_new
     raise ArgumentError, "PulseCounter: too many counters" if slot < 0
     if pin_a - pin_b != 1 && pin_b - pin_a != 1
-      PicoPulseCounter.rpspinel_pulse_counter_close(slot)
+      PicoPulseCounter.mspinel_pulse_counter_close(slot)
       raise ArgumentError, "#{name}: the pins must be side by side"
     end
-    err = PicoPulseCounter.rpspinel_pulse_counter_setup(slot, pin_a, pin_b, glitch_ns, pull_up ? 1 : 0)
+    err = PicoPulseCounter.mspinel_pulse_counter_setup(slot, pin_a, pin_b, glitch_ns, pull_up ? 1 : 0)
     if err != 0
-      PicoPulseCounter.rpspinel_pulse_counter_close(slot)
+      PicoPulseCounter.mspinel_pulse_counter_close(slot)
       raise ArgumentError, setup_error(err)
     end
     @slot = slot
@@ -45,13 +45,13 @@ class PulseCounter
 
   # The count since the start or the last clear.
   #: () -> Integer
-  def count = PicoPulseCounter.rpspinel_pulse_counter_count(@slot)
+  def count = PicoPulseCounter.mspinel_pulse_counter_count(@slot)
 
   # Sets the count back to 0.
   #: () -> nil
   def clear
-    err = PicoPulseCounter.rpspinel_pulse_counter_clear(@slot)
-    raise IOError, "#{name}: clear failed (#{PicoPulseCounter.rpspinel_err_name(err)})" if err != 0
+    err = PicoPulseCounter.mspinel_pulse_counter_clear(@slot)
+    raise IOError, "#{name}: clear failed (#{PicoPulseCounter.mspinel_err_name(err)})" if err != 0
     nil
   end
 
@@ -60,10 +60,10 @@ class PulseCounter
   def name = "PulseCounter(GPIO#{@pin_a}, GPIO#{@pin_b})"
 
   def setup_error(err)
-    if err == PicoPulseCounter.rpspinel_pulse_counter_none_left
+    if err == PicoPulseCounter.mspinel_pulse_counter_none_left
       "#{name}: every PIO state machine is taken"
     else
-      "#{name}: setup failed (#{PicoPulseCounter.rpspinel_err_name(err)})"
+      "#{name}: setup failed (#{PicoPulseCounter.mspinel_err_name(err)})"
     end
   end
 end

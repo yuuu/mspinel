@@ -33,7 +33,7 @@ jobs:
         id: tag
         run: |
           spinel=$(cat .spinel-version)
-          dockerfile=$(sha256sum docker/Dockerfile | cut -c1-12)
+          dockerfile=$(sha256sum ports/pico-sdk/docker/Dockerfile | cut -c1-12)
           owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           echo "image=ghcr.io/$owner/rpspinel-dev:${spinel:0:12}-$dockerfile" >> "$GITHUB_OUTPUT"
           echo "spinel=$spinel" >> "$GITHUB_OUTPUT"
@@ -62,7 +62,7 @@ jobs:
         if: steps.exists.outputs.found != 'true'
         run: |
           docker build --build-context spinel=.spinel-checkout \
-            -f docker/Dockerfile -t "${{ steps.tag.outputs.image }}" .
+            -f ports/pico-sdk/docker/Dockerfile -t "${{ steps.tag.outputs.image }}" .
           docker push "${{ steps.tag.outputs.image }}"
 
   check:

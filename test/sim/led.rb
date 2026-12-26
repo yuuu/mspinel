@@ -2,10 +2,10 @@
 require "led"
 
 module PicoGPIO
-  ffi_func :rpspinel_gpio_read, [:int], :int
+  ffi_func :mspinel_gpio_read, [:int], :int
 end
 
-def level = PicoGPIO.rpspinel_gpio_read(25)
+def level = PicoGPIO.mspinel_gpio_read(25)
 
 LED.on
 p [LED.on?, level]
