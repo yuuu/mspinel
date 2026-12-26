@@ -57,19 +57,20 @@ belongs in both. Usage is in README.md.
     calls; `sockets.c` lwIP under the socket calls; `radio.c` the CYW43
     driver's start; `err.c` the names of the SDK's error codes.
   - `config/`: `FreeRTOSConfig.h`, `lwipopts.h`.
-- `ports/esp-idf/`: the ESP32-S3, with every package but network and net/mqtt so
-  far.
-  `port/` is espinel's (its commit 7919890) but for `os.c`. `rake build`
-  and `rake test:sim` with `BOARD=xiao_esp32s3` run in the image espinel's `rake image` builds.
+- `ports/esp-idf/`: the ESP32-S3, with every package. `port/` is espinel's
+  (its commit 7919890) but for `os.c` and `net.c` (lwIP started by the first
+  socket, through the linker's `--wrap`). `rake build` and `rake test:sim`
+  with `BOARD=xiao_esp32s3` run in the image espinel's `rake image` builds.
+  Under QEMU `esp_wifi_start` never returns, so a test there goes no further
+  than Wi-Fi's absence and uses `Network::Ethernet`.
 - `packages/<name>/`: `require "<name>"`. `<name>.rb` is every port's: what
   differs between chips it asks the C side, and it never branches on one.
   `include/mspinel_<name>.h` is the contract, `ports/<sdk>/` its C for one
   SDK (`ports/host/` for the host tests), and C beside the `.rb` is
-  everyone's. network has the RP2350's C in
-  `ports/pico-sdk/` and no contract yet. `tools/ffi_lint.rb` holds the Ruby
-  to the contract. Their C is linked once and called
-  by every VM, so it names none of Spinel's globals, and what it keeps for
-  one program goes through `mspinel_vm_local`. Two programs may call it at
+  everyone's (network's waits and tries again there; a port only starts a
+  join and tells how it stands). `tools/ffi_lint.rb` holds the Ruby to the
+  contract. Their C is linked once and called by every VM, so it names none
+  of Spinel's globals, and what it keeps for one program goes through `mspinel_vm_local`. Two programs may call it at
   once.
 - `test/conformance/`: what every port must pass with the same snapshots
   (`rake test:sim` runs it whatever the `BOARD`). `test/sim/` is the

@@ -1,12 +1,9 @@
-Network::WiFi.init failed: PICO_ERROR_NOT_FOUND
+Network::WiFi.init failed: the board has no Wi-Fi
 false
 "LINK_NONET"
 nil
-"hello over TCP\n"
-5000
-Errno::ECONNREFUSED
-"a datagram"
-"rpspinel"
-nil
-1
-1
+Network::WiFi.init failed: the board has no Wi-Fi
+IOError: Wi-Fi home: Wi-Fi is not started
+Network::WiFi.init failed: the board has no Wi-Fi
+IOError: Wi-Fi access point rpspinel: Wi-Fi is not started
+IOError: Ethernet: the board has no Ethernet

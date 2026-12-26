@@ -76,7 +76,7 @@ def run(entry, image)
                 "-drive", "file=#{image},if=mtd,format=raw", "-drive", "file=#{efuse},if=none,format=raw,id=efuse",
                 "-global", "driver=nvram.esp32s3.efuse,property=drive,value=efuse",
                 "-global", "driver=timer.esp32s3.timg,property=wdt_disable,value=true",
-                "-serial", "mon:stdio") do |stdin, out, wait|
+                "-nic", "user,model=open_eth", "-serial", "mon:stdio") do |stdin, out, wait|
     stdin.sync = true
     deadline = now + RUN_SECONDS
     while (left = deadline - now).positive?

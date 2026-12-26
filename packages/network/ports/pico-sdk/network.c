@@ -1,22 +1,10 @@
-/* Wi-Fi on the CYW43439 of a Pico 2 W: the station and the access point.
-   The station is brought up until DHCP gives it an address; the access
-   point has its own (192.168.4.1) and hands out addresses (dhcp.c). After
-   that lwIP carries the sockets of Spinel's `require "socket"`, which
-   needs nothing from this package. The Ruby half is network.rb.
-
-   Results are the SDK's codes (mspinel_err.h), or for a connect 0 (an
-   address), 1 (the network refused us: a wrong password) and 2 (the time
-   ran out). A board without the chip answers PICO_ERROR_NOT_FOUND. */
-#include <stdio.h>
+/* mspinel_network.h on the CYW43439 of a Pico 2 W: the station, and the
+   access point with a DHCP server of our own (dhcp.c). */
 #include <string.h>
 #include "pico.h"
 #include "radio.h"
 #include "mspinel_err.h"
-#include "mspinel_vm.h"
-
-/* network.rb names them by these numbers, the driver's own */
-enum { IF_WIFI = 0, IF_WIFI_AP = 1 };
-enum { REFUSED = 1, TIMED_OUT = 2 };
+#include "mspinel_network.h"
 
 #if MSPINEL_HAS_WIFI
 #include "cyw43.h"
@@ -25,93 +13,86 @@ enum { REFUSED = 1, TIMED_OUT = 2 };
 #include "lwip/netif.h"
 #include "lwip/tcpip.h"
 #include "lwip/udp.h"
-#include "pico/time.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "dhcp.h"
 
+/* the driver's numbers for the interfaces, which are the contract's */
+_Static_assert(CYW43_ITF_STA == MSPINEL_NET_WIFI && CYW43_ITF_AP == MSPINEL_NET_WIFI_AP, "interface numbers");
+
 static uint32_t country = CYW43_COUNTRY_WORLDWIDE;
 static bool initialized, sta_on, ap_on;
 
-int mspinel_wifi_auth_open(void) { return CYW43_AUTH_OPEN; }
-int mspinel_wifi_auth_wpa_psk(void) { return CYW43_AUTH_WPA_TKIP_PSK; }
-int mspinel_wifi_auth_wpa2_psk(void) { return CYW43_AUTH_WPA2_AES_PSK; }
-int mspinel_wifi_auth_wpa_wpa2_psk(void) { return CYW43_AUTH_WPA2_MIXED_PSK; }
-int mspinel_wifi_auth_wpa3_psk(void) { return CYW43_AUTH_WPA3_SAE_AES_PSK; }
+static int result(int err) { return err == PICO_OK ? 0 : mspinel_fail(-1, "%s", mspinel_err_name(err)); }
 
-int mspinel_net_up(int ifc) { return initialized && cyw43_tcpip_link_status(&cyw43_state, ifc) == CYW43_LINK_UP; }
+int mspinel_net_up(int i) {
+  return initialized && i <= CYW43_ITF_AP && cyw43_tcpip_link_status(&cyw43_state, i) == CYW43_LINK_UP;
+}
 
-/* address, netmask or gateway (which 0, 1, 2) of an interface with an
-   address; "" otherwise */
-const char *mspinel_net_ipv4(int ifc, int which) {
-  static const char key;
-  char *buf = mspinel_vm_local(&key, 16, NULL); /* the calling program's */
-  if (!buf) return "";
-  buf[0] = '\0';
-  if (!mspinel_net_up(ifc)) return buf;
-  struct netif *n = &cyw43_state.netif[ifc];
-  const ip4_addr_t *a = which == 1 ? netif_ip4_netmask(n) : which == 2 ? netif_ip4_gw(n) : netif_ip4_addr(n);
-  return ip4addr_ntoa_r(a, buf, 16);
+void mspinel_net_address(int i, int figure, unsigned char address[4]) {
+  struct netif *n = &cyw43_state.netif[i];
+  memcpy(address,
+         figure == MSPINEL_NET_NETMASK       ? netif_ip4_netmask(n)
+             : figure == MSPINEL_NET_GATEWAY ? netif_ip4_gw(n)
+                                             : netif_ip4_addr(n),
+         4);
 }
 
 int mspinel_net_dhcp_supplied(int ifc) {
-  if (ifc != IF_WIFI || !mspinel_net_up(ifc)) return 0;
+  if (ifc != CYW43_ITF_STA || !mspinel_net_up(ifc)) return 0;
   LOCK_TCPIP_CORE();
   int supplied = dhcp_supplied_address(&cyw43_state.netif[ifc]);
   UNLOCK_TCPIP_CORE();
   return supplied;
 }
 
-/* code: a two-letter code, or NULL for the channels allowed everywhere */
-int mspinel_wifi_init(const char *code) {
-  if (initialized) return PICO_OK;
-  if (code && strlen(code) != 2) return PICO_ERROR_INVALID_ARG;
+int mspinel_wifi_port_init(const char *code) {
   int err = mspinel_radio_init();
-  if (err != PICO_OK) return err;
+  if (err != PICO_OK) return result(err);
   if (code) country = CYW43_COUNTRY(code[0], code[1], 0);
   initialized = true;
-  return PICO_OK;
+  return 0;
 }
 
-int mspinel_wifi_initialized(void) { return initialized; }
-
-static int join(const char *ssid, const char *password, uint32_t auth) {
-  size_t n = password ? strlen(password) : 0;
-  return cyw43_wifi_join(&cyw43_state, strlen(ssid), (const uint8_t *)ssid, n, (const uint8_t *)password,
-                         n ? auth : CYW43_AUTH_OPEN, NULL, CYW43_CHANNEL_NONE);
-}
-
-/* Joins ssid and waits for DHCP's address. A network not heard, or lost
-   while joining, is tried again until the time runs out. */
-int mspinel_wifi_connect(const char *ssid, const char *password, int auth, int timeout_ms) {
-  if (!initialized) return PICO_ERROR_INVALID_STATE;
-  if (!ssid || !*ssid || strlen(ssid) > 32 || (password && strlen(password) > 64)) return PICO_ERROR_INVALID_ARG;
-  absolute_time_t end = make_timeout_time_ms((uint32_t)timeout_ms);
-  if (sta_on) cyw43_wifi_leave(&cyw43_state, IF_WIFI);
-  else cyw43_wifi_set_up(&cyw43_state, IF_WIFI, true, country);
-  sta_on = true;
-  if (join(ssid, password, (uint32_t)auth) != 0) return PICO_ERROR_CONNECT_FAILED;
-  while (!time_reached(end)) {
-    int status = cyw43_tcpip_link_status(&cyw43_state, IF_WIFI);
-    if (status == CYW43_LINK_UP) return PICO_OK;
-    if (status == CYW43_LINK_BADAUTH) return REFUSED;
-    if (status == CYW43_LINK_NONET || status == CYW43_LINK_FAIL) {
-      vTaskDelay(pdMS_TO_TICKS(200));
-      if (join(ssid, password, (uint32_t)auth) != 0) return PICO_ERROR_CONNECT_FAILED;
-    }
-    vTaskDelay(pdMS_TO_TICKS(50));
+int mspinel_wifi_station(void) {
+  if (!sta_on) return MSPINEL_STATION_DOWN;
+  switch (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA)) {
+  case CYW43_LINK_UP: return MSPINEL_STATION_UP;
+  case CYW43_LINK_JOIN:
+  case CYW43_LINK_NOIP: return MSPINEL_STATION_JOINED;
+  case CYW43_LINK_NONET:
+  case CYW43_LINK_FAIL: return MSPINEL_STATION_LOST;
+  case CYW43_LINK_BADAUTH: return MSPINEL_STATION_REFUSED;
+  default: return MSPINEL_STATION_DOWN;
   }
-  cyw43_wifi_leave(&cyw43_state, IF_WIFI);
-  return TIMED_OUT;
 }
 
-/* Leaves the network; the access point, if on, stays up */
+int mspinel_wifi_join(const char *ssid, const char *password, int auth) {
+  static const uint32_t auths[] = {
+    [MSPINEL_WIFI_OPEN] = CYW43_AUTH_OPEN,
+    [MSPINEL_WIFI_WPA] = CYW43_AUTH_WPA_TKIP_PSK,
+    [MSPINEL_WIFI_WPA2] = CYW43_AUTH_WPA2_AES_PSK,
+    [MSPINEL_WIFI_WPA_WPA2] = CYW43_AUTH_WPA2_MIXED_PSK,
+    [MSPINEL_WIFI_WPA3] = CYW43_AUTH_WPA3_SAE_AES_PSK,
+  };
+  if (auth < MSPINEL_WIFI_OPEN || auth > MSPINEL_WIFI_WPA3) return mspinel_fail(-1, "no such security: %d", auth);
+  if (!sta_on) cyw43_wifi_set_up(&cyw43_state, CYW43_ITF_STA, true, country);
+  else if (mspinel_wifi_station() != MSPINEL_STATION_LOST) cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+  sta_on = true;
+  if (cyw43_wifi_join(&cyw43_state, strlen(ssid), (const uint8_t *)ssid, strlen(password), (const uint8_t *)password,
+                      auths[auth], NULL, CYW43_CHANNEL_NONE) != 0)
+    return result(PICO_ERROR_CONNECT_FAILED);
+  return 0;
+}
+
+void mspinel_wifi_leave(void) { cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA); }
+
 int mspinel_wifi_disconnect(void) {
   if (!sta_on) return PICO_OK;
-  cyw43_wifi_leave(&cyw43_state, IF_WIFI);
+  cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
   CYW43_THREAD_ENTER
-  cyw43_cb_tcpip_deinit(&cyw43_state, IF_WIFI);
-  cyw43_state.itf_state &= (uint8_t)~(1 << IF_WIFI);
+  cyw43_cb_tcpip_deinit(&cyw43_state, CYW43_ITF_STA);
+  cyw43_state.itf_state &= (uint8_t)~(1 << CYW43_ITF_STA);
   CYW43_THREAD_EXIT
   sta_on = false;
   return PICO_OK;
@@ -135,12 +116,12 @@ static void on_dhcp(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_add
   struct pbuf *out = pbuf_alloc(PBUF_TRANSPORT, (u16_t)n, PBUF_RAM);
   if (!out) return;
   pbuf_take(out, reply, (u16_t)n);
-  udp_sendto_if(pcb, out, IP_ADDR_BROADCAST, port, &cyw43_state.netif[IF_WIFI_AP]);
+  udp_sendto_if(pcb, out, IP_ADDR_BROADCAST, port, &cyw43_state.netif[CYW43_ITF_AP]);
   pbuf_free(out);
 }
 
 static int start_dhcp(int leases) {
-  struct netif *n = &cyw43_state.netif[IF_WIFI_AP];
+  struct netif *n = &cyw43_state.netif[CYW43_ITF_AP];
   int err = PICO_OK;
   LOCK_TCPIP_CORE();
   memset(&server, 0, sizeof server);
@@ -163,59 +144,51 @@ static int start_dhcp(int leases) {
   return err;
 }
 
-/* Stops the access point; the station, if on, stays joined */
 int mspinel_wifi_stop_ap(void) {
   if (!ap_on) return PICO_OK;
   LOCK_TCPIP_CORE();
   if (dhcp_pcb) udp_remove(dhcp_pcb);
   dhcp_pcb = NULL;
   UNLOCK_TCPIP_CORE();
-  cyw43_wifi_set_up(&cyw43_state, IF_WIFI_AP, false, country);
+  cyw43_wifi_set_up(&cyw43_state, CYW43_ITF_AP, false, country);
   CYW43_THREAD_ENTER
-  cyw43_cb_tcpip_deinit(&cyw43_state, IF_WIFI_AP);
-  cyw43_state.itf_state &= (uint8_t)~(1 << IF_WIFI_AP);
+  cyw43_cb_tcpip_deinit(&cyw43_state, CYW43_ITF_AP);
+  cyw43_state.itf_state &= (uint8_t)~(1 << CYW43_ITF_AP);
   CYW43_THREAD_EXIT
   /* the driver's default route went to the access point as it came up */
   if (sta_on) {
     LOCK_TCPIP_CORE();
-    netif_set_default(&cyw43_state.netif[IF_WIFI]);
+    netif_set_default(&cyw43_state.netif[CYW43_ITF_STA]);
     UNLOCK_TCPIP_CORE();
   }
   ap_on = false;
   return PICO_OK;
 }
 
-/* Starts the access point (192.168.4.1), afresh when one is up. password
-   "" makes it open; otherwise it takes WPA2 (8 to 63 characters). channel
-   1 to 13; with the station joined to a network the chip, which has one
-   radio, stays on that network's. leases: how many stations get an
-   address. */
+int mspinel_wifi_ap_max(void) { return DHCP_LEASES; }
+
 int mspinel_wifi_start_ap(const char *ssid, const char *password, int channel, int leases) {
-  if (!initialized) return PICO_ERROR_INVALID_STATE;
-  size_t n = password ? strlen(password) : 0;
-  if (!ssid || !*ssid || strlen(ssid) > 32 || (n != 0 && (n < 8 || n > 63))) return PICO_ERROR_INVALID_ARG;
-  if (channel < 1 || channel > 13 || leases < 1 || leases > DHCP_LEASES) return PICO_ERROR_INVALID_ARG;
+  size_t n = strlen(password);
   mspinel_wifi_stop_ap();
   cyw43_wifi_ap_set_ssid(&cyw43_state, strlen(ssid), (const uint8_t *)ssid);
-  cyw43_wifi_ap_set_password(&cyw43_state, n, (const uint8_t *)(n ? password : ""));
+  cyw43_wifi_ap_set_password(&cyw43_state, n, (const uint8_t *)password);
   cyw43_wifi_ap_set_auth(&cyw43_state, n ? CYW43_AUTH_WPA2_AES_PSK : CYW43_AUTH_OPEN);
   cyw43_wifi_ap_set_channel(&cyw43_state, (uint32_t)channel);
-  cyw43_wifi_set_up(&cyw43_state, IF_WIFI_AP, true, country);
+  cyw43_wifi_set_up(&cyw43_state, CYW43_ITF_AP, true, country);
   ap_on = true;
   if (sta_on) {
     LOCK_TCPIP_CORE();
-    netif_set_default(&cyw43_state.netif[IF_WIFI]);
+    netif_set_default(&cyw43_state.netif[CYW43_ITF_STA]);
     UNLOCK_TCPIP_CORE();
   }
-  for (int ms = 0; ms < 3000 && !mspinel_net_up(IF_WIFI_AP); ms += 20) vTaskDelay(pdMS_TO_TICKS(20));
-  int err = mspinel_net_up(IF_WIFI_AP) ? start_dhcp(leases) : PICO_ERROR_TIMEOUT;
+  for (int ms = 0; ms < 3000 && !mspinel_net_up(CYW43_ITF_AP); ms += 20) vTaskDelay(pdMS_TO_TICKS(20));
+  int err = mspinel_net_up(CYW43_ITF_AP) ? start_dhcp(leases) : PICO_ERROR_TIMEOUT;
   if (err != PICO_OK) mspinel_wifi_stop_ap();
-  return err;
+  return result(err);
 }
 
 int mspinel_wifi_ap_on(void) { return ap_on; }
 
-/* how many stations have joined the access point */
 int mspinel_wifi_ap_stations(void) {
   if (!ap_on) return 0;
   int n = 0;
@@ -226,33 +199,14 @@ int mspinel_wifi_ap_stations(void) {
   return n;
 }
 
-/* PicoRuby's link states: 0 down, 2 joined without an address, 3 up, 5 no
-   Wi-Fi */
-int mspinel_wifi_link_status(void) {
-  if (!initialized) return 5;
-  if (mspinel_net_up(IF_WIFI)) return 3;
-  int status = cyw43_tcpip_link_status(&cyw43_state, IF_WIFI);
-  return sta_on && (status == CYW43_LINK_JOIN || status == CYW43_LINK_NOIP) ? 2 : 0;
-}
+#else
 
-#else /* a board without the chip */
+#include "../../no_wifi.h"
 
-int mspinel_wifi_auth_open(void) { return 0; }
-int mspinel_wifi_auth_wpa_psk(void) { return 1; }
-int mspinel_wifi_auth_wpa2_psk(void) { return 2; }
-int mspinel_wifi_auth_wpa_wpa2_psk(void) { return 3; }
-int mspinel_wifi_auth_wpa3_psk(void) { return 4; }
-int mspinel_net_up(int ifc) { return 0; }
-const char *mspinel_net_ipv4(int ifc, int which) { return ""; }
-int mspinel_net_dhcp_supplied(int ifc) { return 0; }
-int mspinel_wifi_init(const char *code) { return PICO_ERROR_NOT_FOUND; }
-int mspinel_wifi_initialized(void) { return 0; }
-int mspinel_wifi_connect(const char *ssid, const char *password, int auth, int ms) { return PICO_ERROR_NOT_FOUND; }
-int mspinel_wifi_disconnect(void) { return PICO_OK; }
-int mspinel_wifi_start_ap(const char *ssid, const char *pw, int ch, int n) { return PICO_ERROR_NOT_FOUND; }
-int mspinel_wifi_stop_ap(void) { return PICO_OK; }
-int mspinel_wifi_ap_on(void) { return 0; }
-int mspinel_wifi_ap_stations(void) { return 0; }
-int mspinel_wifi_link_status(void) { return 5; }
+int mspinel_net_up(int i) { return 0; }
+void mspinel_net_address(int i, int figure, unsigned char address[4]) {}
+int mspinel_net_dhcp_supplied(int i) { return 0; }
 
 #endif
+
+int mspinel_eth_start(void) { return mspinel_fail(-1, "the board has no Ethernet"); }

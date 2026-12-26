@@ -13,7 +13,7 @@ set(SPINEL_PORT_INCLUDES port ${SPINEL_LIB}/newlib)
 idf_component_register(SRCS port/sp_esp.c port/os.c ${MSPINEL_CORE_SRCS}
                        INCLUDE_DIRS ${SPINEL_PORT_INCLUDES} ${MSPINEL_CORE_INCLUDE} ${SPINEL_LIB}
                        PRIV_INCLUDE_DIRS ${SPINEL_RT_INCLUDES}
-                       REQUIRES pthread lwip esp_hw_support heap esp_timer vfs
+                       REQUIRES pthread lwip esp_netif esp_hw_support heap esp_timer vfs
                        WHOLE_ARCHIVE)
 list(APPEND SPINEL_DEFS -include sp_esp_config.h)
 target_compile_options(${COMPONENT_LIB} PUBLIC ${SPINEL_DEFS})
@@ -31,6 +31,13 @@ endif()
 if(CMAKE_BUILD_EARLY_EXPANSION)
   return()
 endif()
+
+# lwIP started by the first socket (port/net.c): an archive of its own, for a program
+# without any to leave out
+add_library(mspinel_net STATIC port/net.c)
+target_link_libraries(mspinel_net PRIVATE ${COMPONENT_LIB})
+target_link_libraries(${COMPONENT_LIB} INTERFACE mspinel_net
+  "-Wl,--wrap=lwip_socket" "-Wl,--wrap=lwip_connect" "-Wl,--wrap=lwip_getaddrinfo")
 
 # What each VM links a copy of its own of (core/cmake/vms.cmake). The runtime
 # is -Os, not Spinel's -O2: it is most of a program's flash.

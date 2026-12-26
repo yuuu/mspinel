@@ -1,10 +1,10 @@
 require "network"
 require "socket"
 
-# Makes a Pico 2 W a Wi-Fi access point and echoes UDP on port 5000 to
+# Makes the board a Wi-Fi access point and echoes UDP on port 5000 to
 # whoever joins it.
 #
-#   bundle exec rake flash monitor PROJECT=examples/wifi_ap BOARD=pico2_w
+#   bundle exec rake flash monitor PROJECT=examples/wifi_ap BOARD=pico2_w # or xiao_esp32s3
 #   # join "rpspinel-ap" (password "rpspinel-ap") from a PC, then:
 #   echo hello | nc -u -w1 192.168.4.1 5000
 SSID = "rpspinel-ap"
