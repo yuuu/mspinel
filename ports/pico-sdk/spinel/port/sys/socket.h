@@ -19,6 +19,10 @@
 #define AF_UNIX 1
 #define PF_UNIX AF_UNIX
 #endif
+/* what Spinel's recvmsg looks for; lwIP passes no descriptors */
+#ifndef SCM_RIGHTS
+#define SCM_RIGHTS 1
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

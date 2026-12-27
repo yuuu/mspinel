@@ -60,7 +60,8 @@ belongs in both. Usage is in README.md.
 - `ports/esp-idf/`: the ESP32-S3, with every package. `port/` is espinel's
   (its commit 7919890) but for `os.c` and `net.c` (lwIP started by the first
   socket, through the linker's `--wrap`). `rake build` and `rake test:sim`
-  with `BOARD=xiao_esp32s3` run in the image espinel's `rake image` builds.
+  with `BOARD=xiao_esp32s3` run in the image of its `docker/Dockerfile`
+  (`rake image BOARD=xiao_esp32s3`).
   Under QEMU `esp_wifi_start` never returns, so a test there goes no further
   than Wi-Fi's absence and uses `Network::Ethernet`.
 - `mbedtls` and `ssl_socket` have an ESP32 port only. Their C beside the

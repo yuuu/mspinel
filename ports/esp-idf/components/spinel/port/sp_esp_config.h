@@ -41,6 +41,9 @@
    the reuse and gives the rest back. */
 #define SP_POOL_DEFAULT_MAX 64L     /* per-class free list (1048576) */
 
+/* An open socket's read buffer, allocated at its first read (16 KB) */
+#define SP_IO_RBUF_MIN 4096
+
 /* SecureRandom and Random.urandom read getentropy rather than
    /dev/urandom, which ESP-IDF does not have. ESP-IDF's getentropy is
    getrandom over esp_fill_random, the chip's random number generator: a

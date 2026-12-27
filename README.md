@@ -56,9 +56,8 @@ bundle exec rake test     # run the host tests, then the emulator's
   the names, and says how to add one. Each has a build directory,
   `build/<board>/`. `require "board"` gives a program the board's pins
   (`Board::I2C_SDA` and so on), so one program runs on every board.
-- `BOARD=xiao_esp32s3`, an ESP32-S3, is a prototype, and needs the
-  image that `rake image` of [espinel](https://github.com/yuuu/espinel)
-  builds.
+- `BOARD=xiao_esp32s3`, an ESP32-S3, is a prototype, and has an image of its
+  own: `rake image BOARD=xiao_esp32s3`.
 - `PROJECT=<dir>` builds `<dir>/main.rb` in place of `lib/main.rb`. The
   directory can be anywhere; other files are pulled in with
   `require_relative`.

@@ -4,7 +4,8 @@
 # In: MSPINEL_STACK_CHECK, whether a Ruby method checks the stack; the
 #     targets mspinel_rt (Spinel's runtime) and mspinel_vm_support (C that
 #     calls it), archives, and mspinel_vm_entry, INTERFACE, whose source is
-#     core/vm/vm.c: the port makes them, with its SDK's flags.
+#     core/vm/vm.c: the port makes them, with its SDK's flags;
+#     MSPINEL_VM_INCLUDES, the directories a program's C searches first.
 
 # Generated C: Spinel's warning policy, its main renamed (vm.c calls it),
 # and the stack check's hooks
@@ -50,6 +51,7 @@ function(mspinel_add_vm vm src)
 
   add_library(mspinel_vm_${vm} OBJECT ${c})
   target_link_libraries(mspinel_vm_${vm} PRIVATE mspinel_vm_entry)
+  target_include_directories(mspinel_vm_${vm} BEFORE PRIVATE ${MSPINEL_VM_INCLUDES})
   target_compile_definitions(mspinel_vm_${vm} PRIVATE MSPINEL_VM_RUN=mspinel_vm_${vm}_run)
 
   set(libs $<TARGET_FILE:mspinel_vm_support> $<TARGET_FILE:mspinel_rt>)

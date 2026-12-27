@@ -40,6 +40,9 @@
    the reuse and gives the rest back. */
 #define SP_POOL_DEFAULT_MAX 64L     /* per-class free list (1048576) */
 
+/* An open socket's read buffer, allocated at its first read (16 KB) */
+#define SP_IO_RBUF_MIN 4096
+
 /* SecureRandom and Random.urandom read getentropy (port/sp_pico.c), the
    RP2350's true random number generator through the SDK's pico_rand, rather
    than /dev/urandom, which there is not. Kernel#rand is seeded from it by

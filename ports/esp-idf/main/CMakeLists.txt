@@ -24,4 +24,6 @@ foreach(component esp_wifi wpa_supplicant)
 endforeach()
 
 set(MSPINEL_STACK_CHECK ${CONFIG_MSPINEL_STACK_CHECK})
+# ahead of ESP-IDF's own stdio_ext.h, as for the runtime
+set(MSPINEL_VM_INCLUDES ${CMAKE_CURRENT_LIST_DIR}/../components/spinel/port $ENV{SPINEL_DIR}/lib/newlib)
 include(${MSPINEL_ROOT}/core/cmake/vms.cmake)

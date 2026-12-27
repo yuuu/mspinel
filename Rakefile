@@ -15,8 +15,8 @@ rescue ArgumentError => e
 end
 BUILD_DIR = File.join("build", BOARD.name)
 CCACHE = ENV.fetch("CCACHE", "1") == "0" ? "" : "ccache"
-# ESP-IDF and Spinel, which espinel's `rake image` builds
-ESP_IMAGE = ENV.fetch("ESP_IMAGE", "espinel-idf:v6.1")
+# The same for an ESP32, with ESP-IDF
+ESP_IMAGE = ENV.fetch("ESP_IMAGE", "rpspinel-idf:v6.1")
 
 # The Ruby program's directory, whose main.rb is the entry point: PROJECT
 # (relative to where rake was run), or lib/
@@ -110,15 +110,15 @@ end
 
 task default: :build
 
-desc "Build the development image of the Pico boards (Pico SDK, FreeRTOS, rp2350sim, and Spinel from #{SPINEL_CHECKOUT})"
+desc "Build the development image of BOARD's SDK: the Pico SDK, FreeRTOS and rp2350sim, or ESP-IDF, with Spinel from #{SPINEL_CHECKOUT}"
 task :image do
-  BOARD.esp? and abort "the ESP32s' image is espinel's: run rake image there"
   # the commit .spinel-version names, whatever the checkout is at
   tree = File.join("build", "spinel-src")
   rm_rf tree
   mkdir_p tree
   sh "git -C #{SPINEL_CHECKOUT.shellescape} archive #{SPINEL_VERSION} | tar -x -C #{tree}"
-  sh "docker", "build", "--build-context", "spinel=#{tree}", "-f", "ports/pico-sdk/docker/Dockerfile", "-t", IMAGE, "."
+  sh "docker", "build", "--build-context", "spinel=#{tree}",
+     "-f", "ports/#{BOARD.port}/docker/Dockerfile", "-t", BOARD.esp? ? ESP_IMAGE : IMAGE, "."
 end
 
 desc "Build the firmware into build/<board>/ (PROJECT=<dir> builds <dir>/main.rb in place of lib/main.rb; BOARD=<name> for another board: #{RPSpinel::Board.names.join(", ")})"

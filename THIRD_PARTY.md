@@ -12,7 +12,7 @@ on their notice requirements. The paths are in the development image.
 | [TinyUSB](https://github.com/hathach/tinyusb) (the USB console) | MIT | `/opt/pico-sdk/lib/tinyusb/LICENSE` |
 | [cyw43-driver](https://github.com/georgerobotics/cyw43-driver) and the Wi-Fi chip's firmware (Pico 2 W) | Raspberry Pi's grant: only on the RP2040 and other chips of Raspberry Pi's | `/opt/pico-sdk/lib/cyw43-driver/LICENSE.RP` |
 | [picolibc](https://github.com/picolibc/picolibc) | BSD and similar | `/usr/share/doc/picolibc-arm-none-eabi/copyright` |
-| [ESP-IDF](https://github.com/espressif/esp-idf) with its components (FreeRTOS, lwIP, Mbed TLS, picolibc and others), in place of the above on an ESP32 | Apache-2.0; its components under their own | `/opt/esp/idf/LICENSE`, and `/opt/esp/idf/components/`, in the image espinel builds |
+| [ESP-IDF](https://github.com/espressif/esp-idf) with its components (FreeRTOS, lwIP, Mbed TLS, picolibc and others), in place of the above on an ESP32 | Apache-2.0; its components under their own | `/opt/esp/idf/LICENSE`, and `/opt/esp/idf/components/`, in the ESP32s' image |
 | [Spinel](https://github.com/matz/spinel), the runtime | MIT | `/opt/spinel/LICENSE` |
 
 `packages/pulse_counter/ports/pico-sdk/pulse_counter.c` carries the quadrature encoder
