@@ -108,8 +108,8 @@ void mspinel_task_pressure(void) {
 /* the lines the tests look for (tools/) around the main
    program, with MSPINEL_TEST_MARKERS. Each starts a line of its own:
    the newline before the end marker is not the program's. */
-#define MSPINEL_TEST_BEGIN "=== rpspinel test begin ==="
-#define MSPINEL_TEST_END   "=== rpspinel test end, status"
+#define MSPINEL_TEST_BEGIN "=== mspinel test begin ==="
+#define MSPINEL_TEST_END   "=== mspinel test end, status"
 
 static void vm_thread(void *arg) {
   int id = (int)(intptr_t)arg;

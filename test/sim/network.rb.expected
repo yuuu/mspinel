@@ -5,5 +5,5 @@ nil
 Network::WiFi.init failed: the board has no Wi-Fi
 IOError: Wi-Fi home: Wi-Fi is not started
 Network::WiFi.init failed: the board has no Wi-Fi
-IOError: Wi-Fi access point rpspinel: Wi-Fi is not started
+IOError: Wi-Fi access point mspinel: Wi-Fi is not started
 IOError: Ethernet: the board has no Ethernet

@@ -5,8 +5,8 @@
 #
 #   client = Net::MQTT::Client.new("test.mosquitto.org", 1883)
 #   client.connect
-#   client.subscribe("rpspinel/#")
-#   client.publish("rpspinel/hello", "world")
+#   client.subscribe("mspinel/#")
+#   client.publish("mspinel/hello", "world")
 #   topic, payload = client.receive(timeout: 5)
 #   client.disconnect
 #
@@ -108,7 +108,7 @@ module Net
                      ack_timeout: 30)
         @host = host
         @port = port
-        @client_id = MQTT.text(client_id) || "rpspinel-#{rand(1_000_000_000)}"
+        @client_id = MQTT.text(client_id) || "mspinel-#{rand(1_000_000_000)}"
         @keep_alive = keep_alive
         @clean_session = clean_session
         @username = MQTT.text(username)

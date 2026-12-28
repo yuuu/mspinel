@@ -5,10 +5,10 @@ require "socket"
 # whoever joins it.
 #
 #   bundle exec rake flash monitor PROJECT=examples/wifi_ap BOARD=pico2_w # or xiao_esp32s3
-#   # join "rpspinel-ap" (password "rpspinel-ap") from a PC, then:
+#   # join "mspinel-ap" (password "mspinel-ap") from a PC, then:
 #   echo hello | nc -u -w1 192.168.4.1 5000
-SSID = "rpspinel-ap"
-PASSWORD = "rpspinel-ap" # 8 to 63 characters, or nil for an open network
+SSID = "mspinel-ap"
+PASSWORD = "mspinel-ap" # 8 to 63 characters, or nil for an open network
 PORT = 5000
 
 Network::WiFi.init("JP") or abort "this board has no Wi-Fi"

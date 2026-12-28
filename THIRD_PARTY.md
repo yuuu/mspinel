@@ -1,6 +1,6 @@
 # Third-party software
 
-rpspinel itself is under the MIT License (`LICENSE`). A firmware built with
+mspinel itself is under the MIT License (`LICENSE`). A firmware built with
 it contains parts of the software below, and whoever distributes one takes
 on their notice requirements. The paths are in the development image.
 
@@ -43,11 +43,11 @@ WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWIS
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-Much of rpspinel comes from [espinel](https://github.com/yuuu/espinel)
+Much of mspinel comes from [espinel](https://github.com/yuuu/espinel)
 (MIT). Several packages follow the interfaces of
 [PicoRuby](https://github.com/picoruby/picoruby)'s gems (MIT) and the
 [mruby / mruby/c peripheral interface guide](https://github.com/mruby/microcontroller-peripheral-interface-guide);
-their code is rpspinel's own.
+their code is mspinel's own.
 
 The tests run on [rp2350sim](https://github.com/akhenakh/rp2350sim), which is
 in the development image and in no firmware.

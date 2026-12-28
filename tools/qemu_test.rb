@@ -28,8 +28,8 @@ LOG_DIR = File.join(BUILD_DIR, "logs-esp")
 BUILDERS = (Etc.nprocessors / 4).clamp(1, 3)
 RUN_SECONDS = 90
 
-BEGIN_MARKER = "=== rpspinel test begin ===\n"
-END_RE = /\n=== rpspinel test end, status (-?\d+)\n/
+BEGIN_MARKER = "=== mspinel test begin ===\n"
+END_RE = /\n=== mspinel test end, status (-?\d+)\n/
 CRASH_RE = /Guru Meditation Error|abort\(\) was called|Rebooting\.\.\.|Stack canary watchpoint|assert failed/
 LOG_LINE_RE = /^(?:\e\[[0-9;]*m)?[EWIDV] \(\d+\) [^:]*: .*\n/
 TASK_END_RE = /^\[\w+\] spinel_main returned .*\n/

@@ -1,9 +1,10 @@
 # CLAUDE.md
 
-Runs Ruby compiled by Spinel, a Ruby AOT compiler, on the RP2350 (Raspberry
-Pi Pico 2 and Pico 2 W), on the Pico SDK 2.3.1 and FreeRTOS SMP. The sister
-of espinel (`../espinel`, the ESP32); a fix to code the two share usually
-belongs in both. Usage is in README.md.
+Runs Ruby compiled by Spinel, a Ruby AOT compiler, on microcontrollers: the
+RP2350 (Raspberry Pi Pico 2 and Pico 2 W) on the Pico SDK 2.3.1 and FreeRTOS
+SMP, and the ESP32-S3 on ESP-IDF v6.1. It started from espinel
+(`../espinel`, for the ESP32 alone), a separate repository; a fix to code
+the two share usually belongs in both. Usage is in README.md.
 
 ## Rules
 
@@ -28,8 +29,7 @@ belongs in both. Usage is in README.md.
   asks `BOARD.esp?` and runs in `board_container`.
 - `boards/<name>/`: see its README. A pin or an LED's place goes in
   `board.rb`, never in a package or an example.
-- `core/`: what no SDK is named in, prefixed `mspinel_` (this layout is the
-  prototype of mspinel, which espinel and rpspinel are to become).
+- `core/`: what no SDK is named in, prefixed `mspinel_`.
   - `include/mspinel_os.h`: what core asks of the RTOS and the C library
     (threads, a lock, semaphores, queues, the heap). Each port implements
     it (`port/os.c`). `mspinel_vm.h`: the table of VMs. `mspinel_err.h`:

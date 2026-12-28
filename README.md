@@ -1,11 +1,14 @@
-# rpspinel
+# mspinel
 
 Ruby programs compiled ahead of time by
-[Spinel](https://github.com/matz/spinel), as firmware for the RP2350: the
-Raspberry Pi Pico 2 and Pico 2 W. It is to the RP2350 what
-[espinel](https://github.com/yuuu/espinel) is to the ESP32, with the same
-packages and commands where the chips allow it, on the Pico SDK, FreeRTOS
-(both Cortex-M33 cores) and lwIP.
+[Spinel](https://github.com/matz/spinel), as firmware for microcontrollers.
+One set of packages runs on every chip, over the chip maker's own SDK.
+There is no interpreter on the chip, and it is not based on mruby.
+
+| Chip | Boards (`BOARD=`) | On |
+|---|---|---|
+| RP2350 | Raspberry Pi Pico 2 (`pico2`, the default), Pico 2 W (`pico2_w`) | Pico SDK, FreeRTOS, lwIP |
+| ESP32-S3 | Seeed Studio XIAO ESP32S3 (`xiao_esp32s3`) | ESP-IDF |
 
 ```ruby
 require "led"
@@ -18,20 +21,21 @@ end
 
 ## Status
 
-Tested on an emulated RP2350 ([rp2350sim](https://github.com/akhenakh/rp2350sim))
-and on the host. **It has not been run on a board yet.** What no test
-covers, as the emulator does not model it:
+An early prototype: anything may change. The packages are tested on the host
+and, as far as the emulators model the hardware, on emulated chips: an
+RP2350 on [rp2350sim](https://github.com/akhenakh/rp2350sim) and an
+ESP32-S3 on ESP-IDF's QEMU. On boards:
 
-- Wi-Fi (`network`, and the LED of a Pico 2 W, which hangs on the same
-  chip): it builds, and the DHCP server's answers are tested on the host.
-  Sockets and MQTT are tested over the chip's own loopback.
-- `rake flash` and `rake monitor` with a real board; they are tested
-  against a pseudo-terminal and a directory.
-- The RP2350's erratum E9 (see `gpio` below).
+- **RP2350: nothing has been run on a board yet.** What no test covers, as
+  the emulator does not model it: Wi-Fi (`network`, and the LED of a Pico
+  2 W, which hangs on the same chip), `rake flash` and `rake monitor`, and
+  the erratum E9 (see [RP2350](#rp2350)).
+- **ESP32-S3: an earlier version ran on a board**, before Spinel was last
+  updated: GPIO, PWM, UART, SPI, the pulse counter, the board as a Wi-Fi
+  access point and TCP over it, and cryptography. Joining a Wi-Fi network,
+  TLS on a board, and I2C with a device on the bus have not been tried.
 
-TLS (`mbedtls`, `ssl_socket`, MQTT over TLS) is there on an ESP32 only.
-espinel has, and rpspinel does not, a gem and release image to build
-projects without this checkout.
+`mbedtls`, `ssl_socket` and MQTT over TLS are there on the ESP32-S3 only.
 
 ## Requirements
 
@@ -45,23 +49,23 @@ projects without this checkout.
 ```sh
 bundle install
 bundle exec rake image    # build the development image
-bundle exec rake build    # build the firmware for a Pico 2
+bundle exec rake build    # build the firmware
 bundle exec rake sim      # build and run it on the emulated chip
 bundle exec rake flash    # build and write it to a board over USB
 bundle exec rake monitor  # show the board's console
 bundle exec rake test     # run the host tests, then the emulator's
 ```
 
-- `BOARD=pico2_w` builds for a Pico 2 W (`pico2` by default); `boards/` has
-  the names, and says how to add one. Each has a build directory,
-  `build/<board>/`. `require "board"` gives a program the board's pins
-  (`Board::I2C_SDA` and so on), so one program runs on every board.
-- `BOARD=xiao_esp32s3`, an ESP32-S3, is a prototype, and has an image of its
-  own: `rake image BOARD=xiao_esp32s3`.
+- `BOARD=<name>` picks the board for every task, `pico2` without it;
+  `boards/` says how to add one. Each has a build directory,
+  `build/<board>/`, and each SDK a development image: for the ESP32-S3, run
+  `rake image BOARD=xiao_esp32s3` too.
+- `require "board"` gives a program the board's pins (`Board::I2C_SDA` and
+  so on), so one program runs on every board.
 - `PROJECT=<dir>` builds `<dir>/main.rb` in place of `lib/main.rb`. The
   directory can be anywhere; other files are pulled in with
   `require_relative`.
-- `rake sim` runs 15 seconds (an ESP32 on QEMU); `rake sim[30]` longer. `SIM_ARGS` goes to
+- `rake sim` runs 15 seconds; `rake sim[30]` longer. `SIM_ARGS` goes to
   rp2350sim, to put a device on a bus, say:
   `SIM_ARGS="-i2c-preset 0:bme280@0x76"`.
 
@@ -69,17 +73,22 @@ bundle exec rake test     # run the host tests, then the emulator's
 
 ### Flashing
 
-`rake flash` runs on the host. The first time, hold the board's BOOTSEL
-button while plugging it in; it shows up as a drive, `RP2350`, and the
-firmware is copied to it. After that, a board running rpspinel restarts
-into that mode by itself. Where the drive is not mounted automatically,
-name it with `DRIVE=<dir>` or install `picotool`, which is then used.
+`rake flash` and `rake monitor` run on the host, and find the board's serial
+port, or take `PORT=<device>`. In the monitor, Ctrl-] quits.
 
-`rake monitor` shows the console and sends it what you type. Ctrl-] quits;
-Ctrl-T Ctrl-B restarts the board into BOOTSEL mode. The console is on USB
-and on UART0 (GPIO0 and 1, 115200 baud) at once. A board plugged into a
-computer waits up to 3 seconds for a terminal before it starts the
-program, so `rake flash monitor` misses nothing.
+**RP2350.** The first time, hold the board's BOOTSEL button while plugging it
+in; it shows up as a drive, `RP2350`, and the firmware is copied to it.
+After that, a board running mspinel restarts into that mode by itself. Where
+the drive is not mounted automatically, name it with `DRIVE=<dir>` or
+install `picotool`, which is then used.
+
+Ctrl-T Ctrl-B in the monitor restarts the board into BOOTSEL mode. The
+console is on USB and on UART0 (GPIO0 and 1, 115200 baud) at once. A board
+plugged into a computer waits up to 3 seconds for a terminal before it
+starts the program, so `rake flash monitor` misses nothing.
+
+**ESP32-S3.** The [esp_flash](https://github.com/yuuu/esp_flash) gem writes
+the firmware over USB, and the monitor restarts the board as it starts.
 
 ## Examples
 
@@ -94,8 +103,8 @@ program, so `rake flash monitor` misses nothing.
 | `wifi_ap` | makes the board an access point that echoes UDP |
 | `wifi_http` | joins Wi-Fi, fetches a page and serves one that switches the LED |
 | `mqtt` | publishes to an MQTT broker, and switches the LED on its messages |
-| `wifi_https` | fetches a page over TLS (an ESP32) |
-| `aws_iot` | talks to AWS IoT Core over MQTT with TLS and the thing's certificate (an ESP32) |
+| `wifi_https` | fetches a page over TLS (ESP32-S3) |
+| `aws_iot` | talks to AWS IoT Core over MQTT with TLS and the thing's certificate (ESP32-S3) |
 
 ```sh
 bundle exec rake flash monitor PROJECT=examples/blink
@@ -116,14 +125,14 @@ it: `BOARD=pico2_w` or `xiao_esp32s3`.
 | `spi` | `SPI.new(sck_pin:, copi_pin:, cipo_pin:, cs_pin:, frequency: 1_000_000, mode: 0, first_bit: SPI::MSB_FIRST)`; `write`, `read`, `transfer(outputs, additional_read_bytes = 0)`, `setmode` |
 | `uart` | `UART.new(unit, baudrate: 9600, txd_pin:, rxd_pin:)`; `write`, `puts`, `read`, `gets`, `bytes_available`, `can_read_line`, `flush`, `clear_rx_buffer`, `send_break`, `setmode` |
 | `pwm` | `PWM.new(pin, frequency:, duty: 50)`; `frequency(hz)`, `period_us`, `duty(percent)`, `pulse_width_us` |
-| `pulse_counter` | `PulseCounter.new(pin_a, pin_b, glitch_ns: 1000, pull_up: true)`, a quadrature encoder at x4 on a PIO state machine; `count`, `clear` |
+| `pulse_counter` | `PulseCounter.new(pin_a, pin_b, glitch_ns: 1000, pull_up: true)`, a quadrature encoder at x4, which counts up while A leads B; `count`, `clear` |
 | `preferences` | `Preferences.new(namespace)`: small Strings kept in the flash; `store[key]`, `store[key] = value`, `delete` |
 | `memory` | `Memory.heap`, `Memory.stack`, `Memory.gc`; `Memory.report` prints them |
 | `task` | `Task.new(:name)` starts `tasks/<name>.rb`; `Task::Queue` (see Tasks) |
-| `network` | `Network::WiFi` (`init(country)`, `connect_timeout(ssid, password, auth, seconds)`, `ipv4_address`, ...) and `Network::WiFi::AccessPoint` (`start(ssid, password, channel:, max_connections:)`, `stop`, `station_count`, ...); `Network::Ethernet`, the one QEMU gives an ESP32 |
+| `network` | `Network::WiFi` (`init(country)`, `connect_timeout(ssid, password, auth, seconds)`, `ipv4_address`, ...) and `Network::WiFi::AccessPoint` (`start(ssid, password, channel:, max_connections:)`, `stop`, `station_count`, ...); `Network::Ethernet`, the one QEMU gives an ESP32-S3 |
 | `net/mqtt` | an MQTT 3.1.1 client, `Net::MQTT::Client`, with QoS 0 and 1 |
-| `ssl_socket` | TLS clients, `SSLSocket.open(host, port, SSLContext.new)`, on an ESP32 (see Networking) |
-| `mbedtls` | `MbedTLS::Digest`, `HMAC`, `CMAC`, `Cipher` (AES-CBC and GCM), `PKey::RSA` and `PKey::EC`, on an ESP32 |
+| `ssl_socket` | TLS clients, `SSLSocket.open(host, port, SSLContext.new)`, on the ESP32-S3 (see Networking) |
+| `mbedtls` | `MbedTLS::Digest`, `HMAC`, `CMAC`, `Cipher` (AES-CBC and GCM), `PKey::RSA` and `PKey::EC`, on the ESP32-S3 |
 
 The peripheral packages follow the
 [peripheral interface guide](https://github.com/mruby/microcontroller-peripheral-interface-guide)
@@ -131,11 +140,16 @@ of mruby and mruby/c; `network`, `net/mqtt` and `pulse_counter`
 [PicoRuby](https://github.com/picoruby/picoruby)'s interfaces. A setting the
 chip refuses raises `ArgumentError`, a transfer that fails `IOError`.
 
-### What differs from the ESP32
+### What differs between the chips
 
-- **Pins belong to units.** The ESP32 routes a peripheral to any pin; the
-  RP2350 wires each to a few. `i2c` and `spi` tell the unit from the pins,
-  so leave it out. A pin that does not fit raises `ArgumentError`.
+The ESP32-S3 takes any pin for any peripheral. SPI is unit 2 there unless
+`unit:` says 3.
+
+#### RP2350
+
+- **Pins belong to units.** The chip wires each peripheral to a few pins.
+  `i2c` and `spi` tell the unit from the pins, so leave it out. A pin that
+  does not fit raises `ArgumentError`.
 
   | | Unit 0 | Unit 1 |
   |---|---|---|
@@ -207,7 +221,7 @@ Network::WiFi.connect_timeout("my-ssid", "my-password", Network::WiFi::Auth::WPA
 s = TCPSocket.new("example.com", 80)
 ```
 
-On an ESP32, `require "ssl_socket"` adds TLS 1.2. The server is checked
+On the ESP32-S3, `require "ssl_socket"` adds TLS 1.2. The server is checked
 against ESP-IDF's bundle of root certificates, or the ones given to
 `SSLContext#set_ca_pem`; dates are not checked. Close a socket when done: a
 session takes about 20 KB. MQTT goes over TLS with `ssl_context:`, in a
@@ -218,7 +232,8 @@ either package does not build, and the build names it.
 
 - Integers are 32-bit, `Thread` and `Fiber` are not there, and there are no
   files.
-- About 390 KB of the 520 KB of RAM is free for programs on a Pico 2.
+- About 390 KB of RAM is free for programs on a Pico 2, and about 320 KB on
+  an ESP32-S3 without PSRAM, less with Wi-Fi on.
 
 ## Tests
 
@@ -233,9 +248,10 @@ bundle exec rake test:sim TESTS=test/sim/new.rb REGEN=1  # write its snapshot
 the flash log behind `Preferences` under simulated power cuts, the DHCP
 server) with the address and undefined behaviour sanitizers.
 
-`test:sim` runs each program in `test/conformance/` and `test/sim/` as a firmware on the emulated
-chip and compares its output with `<name>.expected`; with
-`BOARD=xiao_esp32s3`, `test/esp-idf/` in place of `test/sim/`, on QEMU. A line
+`test:sim` runs each program as a firmware on the emulated chip and compares
+its output with `<name>.expected`: those in `test/conformance/`, which every
+chip must pass, and those of `BOARD`'s own chip, in `test/sim/` (RP2350) or
+`test/esp-idf/` (ESP32-S3). A line
 `# sim: <arguments>` in a program puts devices on its buses; for QEMU,
 `# beside: <script>` runs a Ruby program next to it, such as the TLS server
 of `test/esp-idf/tls`.

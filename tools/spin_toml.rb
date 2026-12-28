@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module RPSpinel
+module MSpinel
   # What the Rakefile reports before it exits 1
   class Error < StandardError; end
 
@@ -50,7 +50,7 @@ module RPSpinel
         from, deps = queue.shift
         deps.each do |name, dir|
           raise Error, "#{from}/spin.toml: the dependency #{name}'s path #{dir} is not a directory" unless File.directory?(dir)
-          raise Error, "#{from}/spin.toml: #{name} is a package of rpspinel's own (packages/#{name}); name the dependency otherwise" if reserved.include?(name)
+          raise Error, "#{from}/spin.toml: #{name} is a package of mspinel's own (packages/#{name}); name the dependency otherwise" if reserved.include?(name)
 
           dir = File.realpath(dir)
           if found.key?(name)

@@ -40,8 +40,8 @@ BUILD_DIR = File.join(PROJECT, "build-test")
 BUILDERS = (Etc.nprocessors / 3).clamp(1, 4)
 LOG_DIR = File.join(BUILD_DIR, "logs")
 
-BEGIN_MARKER = "=== rpspinel test begin ===\n"
-END_TEXT = "=== rpspinel test end, status "
+BEGIN_MARKER = "=== mspinel test begin ===\n"
+END_TEXT = "=== mspinel test end, status "
 END_RE = /\n#{Regexp.escape(END_TEXT)}(-?\d+)\n/
 PANIC_RE = /^\*\*\* PANIC \*\*\*/
 SIM_SECONDS = 120 # of the chip's own time, at the most
@@ -81,7 +81,7 @@ def build(entry, board, elf, dir)
   commands = [["cmake", "-S", File.join(PROJECT, "ports", "pico-sdk"), "-B", dir, "-G", "Ninja", "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
                "-DMSPINEL_BOARD=#{board}", "-DMSPINEL_MAIN=#{entry}", "-DMSPINEL_DEPS=",
                "-DMSPINEL_TEST_MARKERS=ON", "-DMSPINEL_USB_CONSOLE=OFF"],
-              ["ninja", "-C", dir, "-j", ((Etc.nprocessors / BUILDERS) + 1).to_s, "main/rpspinel.elf"]]
+              ["ninja", "-C", dir, "-j", ((Etc.nprocessors / BUILDERS) + 1).to_s, "main/mspinel.elf"]]
   ok = commands.all? do |cmd|
     out, status = Open3.capture2e(*cmd)
     log << out
@@ -90,7 +90,7 @@ def build(entry, board, elf, dir)
   File.write(File.join(LOG_DIR, "#{name_of(entry)}.build.log"), log)
   return log.lines.grep_v(/^\s*: && |^\[/).last(15).join unless ok
 
-  FileUtils.cp(File.join(dir, "main", "rpspinel.elf"), elf)
+  FileUtils.cp(File.join(dir, "main", "mspinel.elf"), elf)
   nil
 end
 

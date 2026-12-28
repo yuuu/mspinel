@@ -2,7 +2,7 @@
 
 require "json"
 
-module RPSpinel
+module MSpinel
   # A board, by its directory (boards/<name>/, see boards/README.md): what
   # the build needs to know of it.
   class Board

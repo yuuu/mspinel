@@ -20,7 +20,7 @@ puts "address #{Network::WiFi.ipv4_address}, gateway #{Network::WiFi.ipv4_gatewa
 ssl = SSLSocket.open(HOST, 443)
 puts "#{ssl.ssl_version}, #{ssl.cipher[0]}"
 # HTTP/1.0: the body comes whole, not in chunks, and ends with the connection
-ssl.write("GET / HTTP/1.0\r\nHost: #{HOST}\r\nUser-Agent: rpspinel\r\n\r\n")
+ssl.write("GET / HTTP/1.0\r\nHost: #{HOST}\r\nUser-Agent: mspinel\r\n\r\n")
 
 puts ssl.gets.chomp # the status line
 while (line = ssl.gets) && line != "\r\n"

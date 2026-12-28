@@ -2,7 +2,7 @@
 require "json"
 require "base64"
 
-data = { "name" => "rpspinel", "pins" => [1, 2, 3], "ok" => true, "none" => nil }
+data = { "name" => "mspinel", "pins" => [1, 2, 3], "ok" => true, "none" => nil }
 s = JSON.generate(data)
 puts s
 back = JSON.parse(s)

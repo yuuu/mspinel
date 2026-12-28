@@ -20,7 +20,7 @@ test("texts left out stay nil, and the client id is made up") do
   assert_equal nil, c.password
   assert_equal nil, c.will_topic
   assert_equal 10, c.keep_alive
-  assert c.client_id.start_with?("rpspinel-"), "client id #{c.client_id}"
+  assert c.client_id.start_with?("mspinel-"), "client id #{c.client_id}"
 end
 
 test("a text assigned later keeps its value whatever its class") do

@@ -2,7 +2,7 @@ require "task"
 require "greeting"
 require "greeting/format"
 
-# A project whose packages live outside rpspinel: spin.toml declares
+# A project whose packages live outside mspinel: spin.toml declares
 # greeting by path, and greeting declares shout (a dependency's own
 # dependency). `rake build:all` builds it; it also runs on the emulator.
 #
