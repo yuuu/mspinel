@@ -1,0 +1,33 @@
+/* Rouge's token classes, in colours for both themes. */
+
+:root {
+  --hl-comment: #6b5558;
+  --hl-keyword: #b80f2a;
+  --hl-string: #7d4a00;
+  --hl-number: #7a2a8a;
+  --hl-name: #1f4f9c;
+  --hl-constant: #1f4f9c;
+  --hl-prompt: #6b5558;
+}
+
+:root[data-theme="dark"] {
+  --hl-comment: #b79da1;
+  --hl-keyword: #ff8a97;
+  --hl-string: #ffc94d;
+  --hl-number: #e0b0ff;
+  --hl-name: #9cc4ff;
+  --hl-constant: #9cc4ff;
+  --hl-prompt: #b79da1;
+}
+
+.highlight { color: var(--text); }
+.highlight :is(.c, .c1, .cm, .cs, .cd) { color: var(--hl-comment); }
+.highlight :is(.nb, .k, .kd, .kn, .kp, .kr, .kv, .ow, .cp, .cpf) { color: var(--hl-keyword); }
+.highlight :is(.s, .s1, .s2, .sb, .sc, .sd, .sh, .sx, .sr, .se, .dl) { color: var(--hl-string); }
+.highlight :is(.si) { color: var(--hl-keyword); }
+.highlight :is(.m, .mi, .mf, .mh, .mo, .il, .ss, .kc) { color: var(--hl-number); }
+.highlight :is(.nf, .fm, .bp, .na, .nt) { color: var(--hl-name); }
+.highlight :is(.nc, .no, .nn, .kt, .vi, .vg, .vc) { color: var(--hl-constant); }
+.highlight :is(.gp) { color: var(--hl-prompt); user-select: none; }
+.highlight :is(.go) { color: var(--text); }
+.highlight :is(.err) { color: inherit; background: none; }

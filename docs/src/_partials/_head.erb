@@ -1,0 +1,33 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<% home = data.layout == "home" %>
+<title><%= home ? "#{metadata.title}: #{title}" : "#{title} | #{metadata.title}" %></title>
+<meta name="description" content="<%= description || t("description") %>" />
+<link rel="canonical" href="<%= absolute_url resource.relative_url %>" />
+<% resource.all_locales.each do |page| %>
+<link rel="alternate" hreflang="<%= page.data.locale %>" href="<%= absolute_url page.relative_url %>" />
+<% if page.data.locale.to_sym == :en %><link rel="alternate" hreflang="x-default" href="<%= absolute_url page.relative_url %>" /><% end %>
+<% end %>
+<link rel="icon" href="<%= relative_url "/favicon.svg" %>" type="image/svg+xml" />
+<script>
+  // Before the first paint, so a dark page never flashes light nor a board
+  // changes. data-pf-theme is the search's (Pagefind's) dark mode.
+  {
+    const root = document.documentElement
+    const saved = (key) => { try { return localStorage.getItem(key) } catch { return null } }
+    const theme = saved("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    const boards = <%= safe boards.map(&:id).to_json %>
+    root.dataset.theme = root.dataset.pfTheme = theme
+    root.dataset.board = boards.includes(saved("board")) ? saved("board") : boards[0]
+  }
+</script>
+<style>
+  /* What is of another board than the one chosen; the first without script */
+  :root:not([data-board]) [data-for-board]:not([data-for-board="<%= boards.first.id %>"])<% boards.each do |board| %>,
+  :root[data-board="<%= board.id %>"] [data-for-board]:not([data-for-board="<%= board.id %>"])<% end %> { display: none; }
+</style>
+<link rel="stylesheet" href="<%= asset_path :css %>" />
+<link rel="stylesheet" href="<%= relative_url "/pagefind/pagefind-component-ui.css" %>" />
+<script src="<%= asset_path :js %>" defer></script>
+<script src="<%= relative_url "/pagefind/pagefind-component-ui.js" %>" type="module"></script>
+<%= live_reload_dev_js %>

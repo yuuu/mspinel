@@ -11,6 +11,7 @@ AllCops:
     - "Gemfile"
     - "lib/**/*.rb"
     - "boards/**/*.rb"
+    - "docs/{config,plugins,server}/**/*.rb"
     - "examples/**/*.rb"
     - "packages/**/*.rb"
     - "test/**/*.rb"

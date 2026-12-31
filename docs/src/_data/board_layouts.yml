@@ -1,0 +1,18 @@
+# How each board of ../boards is drawn: with its USB connector to the left,
+# the pins along the top and the bottom edge from left to right, a GPIO by
+# its number. Adding a board there means adding it here.
+pico2:
+  label: Pico 2
+  color: wine
+  top: VBUS VSYS GND 3V3EN 3V3 VREF 28 AGND 27 26 RUN 22 GND 21 20 19 18 GND 17 16
+  bottom: 0 1 GND 2 3 4 5 GND 6 7 8 9 GND 10 11 12 13 GND 14 15
+pico2_w:
+  label: Pico 2 W
+  color: wine
+  top: VBUS VSYS GND 3V3EN 3V3 VREF 28 AGND 27 26 RUN 22 GND 21 20 19 18 GND 17 16
+  bottom: 0 1 GND 2 3 4 5 GND 6 7 8 9 GND 10 11 12 13 GND 14 15
+xiao_esp32s3:
+  label: XIAO ESP32S3
+  color: slate
+  top: 5V GND 3V3 9 8 7 44
+  bottom: 1 2 3 4 5 6 43

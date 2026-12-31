@@ -1,0 +1,71 @@
+---
+layout: default
+---
+<%
+  prefix = site.locale == :en ? "" : "/#{site.locale}"
+  home = data.home
+  formatter = Rouge::Formatters::HTML.new
+  code = <<~'RUBY'
+    require "led"
+
+    loop do
+      LED.toggle
+      sleep 0.5
+    end
+  RUBY
+%>
+<section class="hero">
+  <div class="hero-text">
+    <h1><%= safe home.title.gsub("\n", "<br>") %></h1>
+    <div>
+      <p><%= home.tagline %></p>
+      <a class="button" href="<%= relative_url "#{prefix}/getting-started/quick-start/" %>"><%= home.action %></a>
+    </div>
+  </div>
+  <%= render "board", labels: false %>
+</section>
+
+<section class="wrap code-row">
+  <div>
+    <h2><%= home.same.title %></h2>
+    <p><%= safe home.same.text %></p>
+    <% boards.each do |board| %>
+      <p data-for-board="<%= board.id %>"><%= format(home.same.led[board.led_wiring], pin: board.led) %></p>
+    <% end %>
+  </div>
+  <div class="highlighter-rouge"><pre class="highlight"><code><%= safe formatter.format(Rouge::Lexers::Ruby.new.lex(code)) %>
+<span class="c1"># bundle exec rake flash monitor BOARD=<% boards.each do |board| %><span data-for-board="<%= board.id %>"><%= board.id %></span><% end %></span></code></pre></div>
+</section>
+
+<section class="wrap">
+  <h2><%= home.path.title %></h2>
+  <ol class="path">
+    <% home.path.steps.each do |step| %>
+      <li>
+        <h3><% if step.name == "sdk" %><% boards.each do |board| %><span data-for-board="<%= board.id %>"><%= board.sdk %></span><% end %><% else %><%= step.name %><% end %></h3>
+        <p><%= step.text %></p>
+      </li>
+    <% end %>
+  </ol>
+</section>
+
+<section class="wrap">
+  <h2><%= home.packages %></h2>
+  <% site.data.sidebar.select(&:note).each do |section| %>
+    <div class="package-row">
+      <h3><%= section.title[site.locale] %></h3>
+      <p class="package-links"><% section.items.each do |item| %><a href="<%= relative_url prefix + item.url %>"><code><%= item[site.locale] %></code></a> <% end %></p>
+      <p><%= section.note[site.locale] %></p>
+    </div>
+  <% end %>
+</section>
+
+<section class="status">
+  <h2><%= home.status.title %></h2>
+  <p><%= home.status.text %></p>
+  <div>
+    <% home.status.chips.each do |chip| %>
+      <div><h3><%= chip.name %></h3><p><%= chip.text %></p></div>
+    <% end %>
+  </div>
+</section>

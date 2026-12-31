@@ -1,0 +1,11 @@
+<% prefix = site.locale == :en ? "" : "/#{site.locale}" %>
+<nav id="sidebar" class="sidebar" aria-label="<%= t("nav.documentation") %>">
+  <% site.data.sidebar.each do |section| %>
+    <h2><%= section.title[site.locale] %></h2>
+    <ul>
+      <% section.items.each do |item| %>
+        <li><a href="<%= relative_url prefix + item.url %>"<%= safe ' aria-current="page"' if prefix + item.url == current %>><%= item[site.locale] %></a></li>
+      <% end %>
+    </ul>
+  <% end %>
+</nav>

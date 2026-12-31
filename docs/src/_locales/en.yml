@@ -1,0 +1,10 @@
+# The interface's words. A page's own are in its Markdown.
+en:
+  language: English
+  description: Ruby compiled ahead of time by Spinel, as firmware for the RP2350 and the ESP32-S3.
+  nav: { docs: Guides, packages: Packages, boards: Boards, menu: Menu, documentation: Documentation, language: Language }
+  theme: Switch between dark and light
+  skip: Skip to the text
+  board: { choose: Choose a board, pins: "The pins of a %{board}", led_wifi: "LED, on the Wi-Fi chip", led: "LED, GPIO%{pin}", scroll: "The board, which scrolls sideways" }
+  page: { edit: Edit this page, pages: Pages, previous: Previous, next: Next }
+  footer: { license: "mspinel, MIT License", source: Source on GitHub, espinel: "espinel, for the ESP32 alone" }
