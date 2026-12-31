@@ -9,7 +9,9 @@ the two share usually belongs in both. Usage is in README.md.
 ## Rules
 
 - Write everything in this repository in English: code, comments, commit
-  messages, docs.
+  messages, docs. The one exception is the documentation site's Japanese:
+  `docs/src/**/*.ja.md` and the `ja` texts in `docs/src/_data/` and
+  `docs/src/_locales/`.
 - Do not modify the Spinel checkout (`../spinel`, `/opt/spinel` in the
   container). Supply what is missing from `ports/<sdk>/`, and look in Spinel's `lib/newlib/` first.
 - Build and run only through the Rake tasks (`bundle exec rake -T`), which
@@ -81,6 +83,13 @@ the two share usually belongs in both. Usage is in README.md.
 - `test/conformance/`: what every port must pass with the same snapshots
   (`rake test:sim` runs it whatever the `BOARD`). `test/sim/` is the
   RP2350's, `test/esp-idf/` the ESP32-S3's.
+- `docs/`: the documentation site (Bridgetown, its own `Gemfile` and
+  `package.json`; `bundle exec rake` in `docs/` builds `docs/output/` with
+  Pagefind's search index). A page is two files, `<name>.md` and
+  `<name>.ja.md`, and is listed in `docs/src/_data/sidebar.yml`; change both
+  languages together. The pins drawn come from `boards/*/board.rb`, their
+  places from `docs/src/_data/board_layouts.yml`. What a user sees changes
+  there as well as in README.
 - `test/host/`, `test/host/c/`: see README's Tests. The stubs
   answer the SDK's codes (`stubs/stub.h`).
 

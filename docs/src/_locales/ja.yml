@@ -1,0 +1,9 @@
+ja:
+  language: 日本語
+  description: Spinelで事前コンパイルしたRubyを、RP2350とESP32-S3のファームウェアにします。
+  nav: { docs: ガイド, packages: パッケージ, boards: ボード, menu: メニュー, documentation: ドキュメント, language: 言語 }
+  theme: ダークとライトを切り替える
+  skip: 本文へ移動
+  board: { choose: ボードを選ぶ, pins: "%{board}のピン", led_wifi: "LED（Wi-Fiチップ側）", led: "LED（GPIO%{pin}）", scroll: ボードの図（横にスクロールできます） }
+  page: { edit: このページを編集, pages: ページ移動, previous: 前へ, next: 次へ }
+  footer: { license: mspinel（MITライセンス）, source: GitHubのソース, espinel: ESP32専用のespinel }

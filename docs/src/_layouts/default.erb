@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="<%= site.locale %>">
+  <head>
+    <%= render "head", metadata: site.metadata, title: data.title, description: data.description %>
+  </head>
+  <body class="layout-<%= data.layout %>">
+    <a class="skip" href="#main"><%= t("skip") %></a>
+    <%= render "header", metadata: site.metadata %>
+    <div class="shell">
+      <%= render "sidebar", current: resource.relative_url %>
+      <main id="main"<%= " data-pagefind-body" if data.layout == "doc" %>>
+        <%= yield %>
+      </main>
+    </div>
+    <%= render "footer", metadata: site.metadata %>
+  </body>
+</html>

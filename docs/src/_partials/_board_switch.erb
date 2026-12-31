@@ -1,0 +1,5 @@
+<div class="board-switch" role="group" aria-label="<%= t("board.choose") %>">
+  <% boards.each do |board| %>
+    <button type="button" data-board-choice="<%= board.id %>" aria-pressed="false"><%= board.label %></button>
+  <% end %>
+</div>

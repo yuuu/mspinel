@@ -1,0 +1,34 @@
+---
+layout: default
+---
+<%
+  prefix = site.locale == :en ? "" : "/#{site.locale}"
+  pages = site.data.sidebar.flat_map(&:items)
+  index = pages.index { |item| prefix + item.url == resource.relative_url }
+  raise "#{resource.relative_url} is not in src/_data/sidebar.yml" unless index
+  previous_page = index > 0 ? pages[index - 1] : nil
+  next_page = pages[index + 1]
+%>
+<div class="band">
+  <h1><%= data.title %></h1>
+  <% if data.description %><p class="lede"><%= data.description %></p><% end %>
+  <% if data.pins == "all" %>
+    <%= render "board", labels: true %>
+  <% elsif data.pins %>
+    <%= render "pin_strip", constants: data.pins %>
+  <% end %>
+</div>
+<div class="content">
+  <%= yield %>
+  <div class="doc-footer" data-pagefind-ignore>
+    <nav class="pager" aria-label="<%= t("page.pages") %>">
+      <% if previous_page %>
+        <a rel="prev" href="<%= relative_url prefix + previous_page.url %>"><span><%= t("page.previous") %></span><%= previous_page[site.locale] %></a>
+      <% end %>
+      <% if next_page %>
+        <a rel="next" href="<%= relative_url prefix + next_page.url %>"><span><%= t("page.next") %></span><%= next_page[site.locale] %></a>
+      <% end %>
+    </nav>
+    <a href="<%= site.metadata.edit_base %><%= resource.relative_path.to_s.delete_prefix("src/") %>"><%= t("page.edit") %></a>
+  </div>
+</div>

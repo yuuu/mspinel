@@ -1,0 +1,11 @@
+<% # Where a package's pins are on each board: the stretch of the edge they are on %>
+<%= render "board_switch" %>
+<% boards.each do |board| %>
+  <div class="strips" data-for-board="<%= board.id %>">
+    <% pin_windows(board, constants).each do |edge, pins| %>
+      <div class="strip strip-<%= edge %> board-<%= board.color %>" style="--pins: <%= pins.size %>" role="img" aria-label="<%= t("board.pins", board: board.label) %>: <%= pins.select(&:label).map { |pin| "#{pin.label} GPIO#{pin.name}" }.join(", ") %>">
+        <%= render "pins", edge: edge, pins: pins %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

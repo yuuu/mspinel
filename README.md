@@ -10,6 +10,8 @@ There is no interpreter on the chip, and it is not based on mruby.
 | RP2350 | Raspberry Pi Pico 2 (`pico2`, the default), Pico 2 W (`pico2_w`) | Pico SDK, FreeRTOS, lwIP |
 | ESP32-S3 | Seeed Studio XIAO ESP32S3 (`xiao_esp32s3`) | ESP-IDF |
 
+The documentation site, in English and Japanese, is in `docs/`.
+
 ```ruby
 require "led"
 

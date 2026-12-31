@@ -1,0 +1,6 @@
+<% # One edge of a board: its pads, and beyond the edge the labels %>
+<div class="pins pins-<%= edge %>">
+  <% pins.each do |pin| %>
+    <div class="pin<%= " pin-#{pin.kind}" if pin.label %>"><span class="pin-label"><%= pin.label %></span><span class="pad"></span><span class="pin-name"><%= pin.name %></span></div>
+  <% end %>
+</div>

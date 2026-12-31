@@ -1,0 +1,14 @@
+<%= render "board_switch" %>
+<% boards.each do |board| %>
+  <div class="board-scroll" data-for-board="<%= board.id %>" tabindex="0" role="region" aria-label="<%= t("board.scroll") %>">
+    <div class="board board-<%= board.color %><%= " board-plain" unless labels %>" style="--pins: <%= board.top.size %>" role="img" aria-label="<%= labels ? "#{t("board.pins", board: board.label)}: #{board.summary}" : "#{board.label}, #{board.chip}" %>">
+      <%= render "pins", edge: "top", pins: board.top %>
+      <div class="board-middle">
+        <span class="usb">USB</span>
+        <span class="led"><%= board.led < 0 ? t("board.led_wifi") : t("board.led", pin: board.led) %></span>
+        <span class="chip"><%= board.chip %></span>
+      </div>
+      <%= render "pins", edge: "bottom", pins: board.bottom %>
+    </div>
+  </div>
+<% end %>

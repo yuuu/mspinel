@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="mspinel">
+  <!-- A chip whose package is a step-cut ruby. -->
+  <path d="M18 2h6v60h-6zM29 2h6v60h-6zM40 2h6v60h-6zM2 18h60v6H2zM2 29h60v6H2zM2 40h60v6H2z" fill="#d9a441"/>
+  <path d="M18 9h28l9 9v28l-9 9H18l-9-9V18z" fill="#a30d25"/>
+  <path d="M18 9h28l-5 12H23z" fill="#f0566a"/>
+  <path d="M46 9l9 9-12 5-2-2z" fill="#d92b45"/>
+  <path d="M9 18l9-9 5 12-2 2z" fill="#ff8a97"/>
+  <path d="M9 18l12 5v18L9 46z" fill="#d92b45"/>
+  <path d="M55 18v28l-12-5V23z" fill="#8a0a1f"/>
+  <path d="M18 55h28l-5-12H23z" fill="#6e0618"/>
+  <path d="M23 21h18l2 2v18l-2 2H23l-2-2V23z" fill="#c4122f"/>
+  <path d="M23 21h18L21 41V23z" fill="#e23a52"/>
+</svg>

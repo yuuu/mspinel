@@ -1,0 +1,51 @@
+# The sidebar, in order, a title in each language. Previous and next links
+# follow it, and the landing page's list of packages is the sections with a
+# note.
+- title: { en: Getting started, ja: はじめに }
+  items:
+    - { url: /getting-started/introduction/, en: What is mspinel?, ja: mspinelとは }
+    - { url: /getting-started/quick-start/, en: Quick start, ja: クイックスタート }
+    - { url: /getting-started/flashing/, en: Flashing a board, ja: ボードへの書き込み }
+    - { url: /getting-started/projects/, en: Projects, ja: プロジェクト }
+- title: { en: Guides, ja: ガイド }
+  items:
+    - { url: /guides/boards/, en: Boards and pins, ja: ボードとピン }
+    - { url: /guides/tasks/, en: Tasks, ja: タスク }
+    - { url: /guides/networking/, en: Networking, ja: ネットワーク }
+    - { url: /guides/limits/, en: Limits, ja: 制限事項 }
+- title: { en: Packages, ja: パッケージ }
+  items:
+    - { url: /packages/, en: On each board, ja: ボード別の対応表 }
+- title: { en: Pins and buses, ja: ピンとバス }
+  note: { en: The peripheral interface guide of mruby and mruby/c, ja: mrubyとmruby/cの共通ペリフェラルAPIに準拠 }
+  items:
+    - { url: /packages/gpio/, en: gpio, ja: gpio }
+    - { url: /packages/led/, en: led, ja: led }
+    - { url: /packages/pwm/, en: pwm, ja: pwm }
+    - { url: /packages/pulse_counter/, en: pulse_counter, ja: pulse_counter }
+    - { url: /packages/i2c/, en: i2c, ja: i2c }
+    - { url: /packages/spi/, en: spi, ja: spi }
+    - { url: /packages/uart/, en: uart, ja: uart }
+- title: { en: Network packages, ja: 通信 }
+  note: { en: "Wi-Fi, MQTT, and TLS on the ESP32-S3", ja: Wi-FiとMQTT。TLSはESP32-S3のみ }
+  items:
+    - { url: /packages/network/, en: network, ja: network }
+    - { url: /packages/net-mqtt/, en: net/mqtt, ja: net/mqtt }
+    - { url: /packages/ssl_socket/, en: ssl_socket, ja: ssl_socket }
+- title: { en: The chip itself, ja: チップ本体 }
+  note: { en: "The heap, values kept in flash, a program on each core", ja: ヒープ、フラッシュへの保存、コアごとのプログラム }
+  items:
+    - { url: /packages/machine/, en: machine, ja: machine }
+    - { url: /packages/memory/, en: memory, ja: memory }
+    - { url: /packages/preferences/, en: preferences, ja: preferences }
+    - { url: /packages/task/, en: task, ja: task }
+- title: { en: Cryptography, ja: 暗号 }
+  note: { en: "Digests, AES, RSA and EC on the ESP32-S3", ja: ハッシュ、AES、RSA、EC。ESP32-S3のみ }
+  items:
+    - { url: /packages/mbedtls/, en: mbedtls, ja: mbedtls }
+- title: { en: Reference, ja: リファレンス }
+  items:
+    - { url: /reference/examples/, en: Examples, ja: サンプル集 }
+    - { url: /reference/rake-tasks/, en: Rake tasks, ja: Rakeタスク }
+    - { url: /reference/tests/, en: Tests, ja: テスト }
+    - { url: /reference/docs/, en: This site, ja: このサイトについて }
