@@ -226,10 +226,16 @@ namespace :test do
   end
 end
 
-desc "Run the host tests, then the emulator's (rake test:host, rake test:sim)"
+desc "Run the tests of the mspinel command (cli/test/) on the host"
+task "test:cli" do
+  Dir["cli/test/*_test.rb"].sort.each { |test| ruby test }
+end
+
+desc "Run the command's tests, the host tests, then the emulator's (rake test:cli, rake test:host, rake test:sim)"
 task :test do
   # The two read TESTS differently (a name, a path), so it picks from one
   ENV["TESTS"].to_s.empty? or abort "TESTS selects tests of one kind: use rake test:host or rake test:sim"
+  Rake::Task["test:cli"].invoke
   Rake::Task["test:host"].invoke
   Rake::Task["test:sim"].invoke
 end
