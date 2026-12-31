@@ -1,6 +1,6 @@
 require "shellwords"
-require_relative "tools/spin_toml"
-require_relative "tools/board"
+require_relative "cli/lib/mspinel/board"
+require_relative "cli/lib/mspinel/spin_toml"
 
 IMAGE = ENV.fetch("MSPINEL_PICO_IMAGE", "mspinel-pico-sdk:2.3.1")
 SPINEL_CHECKOUT = ENV.fetch("SPINEL_CHECKOUT", "../spinel")
@@ -9,8 +9,8 @@ SPINEL_VERSION = File.read(File.join(__dir__, ".spinel-version")).strip
 
 # The board built for, boards/<name>/, which names its SDK (ports/<sdk>/)
 BOARD = begin
-  MSpinel::Board.new(ENV.fetch("BOARD", "pico2"))
-rescue ArgumentError => e
+  MSpinel::Board.new(ENV.fetch("BOARD", MSpinel::Board::DEFAULT))
+rescue MSpinel::Error => e
   abort e.message
 end
 BUILD_DIR = File.join("build", BOARD.name)
@@ -95,9 +95,8 @@ def build(dir: BUILD_DIR, usb: true)
             *program_options, "-DMSPINEL_USB_CONSOLE=#{usb ? "ON" : "OFF"}"
 end
 
-# The firmware's ELF file, and the prefix of the tools that read it
-def elf = File.join(BUILD_DIR, BOARD.esp? ? "mspinel.elf" : "main/mspinel.elf")
-def toolchain = BOARD.esp? ? "xtensa-#{BOARD.chip}-elf" : "arm-none-eabi"
+# The firmware's ELF file
+def elf = File.join(BUILD_DIR, BOARD.elf)
 
 # The packages a project requires that BOARD's port has no C for yet
 def unported(project)
@@ -229,12 +228,11 @@ task :test do
   Rake::Task["test:sim"].invoke
 end
 
-# Runs the block with the host's side of BOARD at hand: Pico or Esp
+# Runs the block with the host's side of BOARD at hand: MSpinel::Pico or Esp
 def host_tool
-  require_relative "tools/#{BOARD.esp? ? "esp" : "pico"}"
-  tool = BOARD.esp? ? Esp : Pico
+  require_relative "cli/lib/mspinel/#{BOARD.esp? ? "esp" : "pico"}"
   yield
-rescue tool::Error => e
+rescue MSpinel::Error => e
   abort "Error: #{e.message}"
 end
 
@@ -242,21 +240,21 @@ desc "Build and write the firmware to the board over USB (PORT=<serial port>, an
 task flash: :build do
   host_tool do
     if BOARD.esp?
-      Esp.flash(File.join(__dir__, BUILD_DIR), port: ENV["PORT"], baud: Integer(ENV.fetch("BAUD", "460800")))
+      MSpinel::Esp.flash(File.join(__dir__, BUILD_DIR), port: ENV["PORT"], baud: Integer(ENV.fetch("BAUD", "460800")))
     else
-      Pico.flash(File.join(__dir__, BUILD_DIR, "main", "mspinel.uf2"), port: ENV["PORT"], drive: ENV["DRIVE"])
+      MSpinel::Pico.flash(File.join(__dir__, BUILD_DIR, "main", "mspinel.uf2"), port: ENV["PORT"], drive: ENV["DRIVE"])
     end
   end
 end
 
 desc "Show the board's console over USB (quit with Ctrl-]; PORT=<serial port> to choose it)"
 task :monitor do
-  host_tool { BOARD.esp? ? Esp.monitor(File.join(__dir__, BUILD_DIR), port: ENV["PORT"]) : Pico.monitor(ENV["PORT"]) }
+  host_tool { BOARD.esp? ? MSpinel::Esp.monitor(File.join(__dir__, BUILD_DIR), port: ENV["PORT"]) : MSpinel::Pico.monitor(ENV["PORT"]) }
 end
 
 desc "Show the firmware's memory usage"
 task :size do
-  board_container "#{toolchain}-size", "-A", "-d", elf
+  board_container "#{BOARD.toolchain}-size", "-A", "-d", elf
 end
 
 desc "Print the C that Spinel generates for lib/main.rb (or PROJECT=<dir>; TASK=<name> for its tasks/<name>.rb)"
@@ -271,7 +269,7 @@ end
 desc "Name the code at addresses, a panic's say: rake addr2line ADDRS='0x1000760a 0x1002c085'"
 task :addr2line do
   addrs = ENV.fetch("ADDRS") { abort "set ADDRS to the addresses" }.split
-  board_container "#{toolchain}-addr2line", "-pfiaC", "-e", elf, *addrs
+  board_container "#{BOARD.toolchain}-addr2line", "-pfiaC", "-e", elf, *addrs
 end
 
 desc "Open a shell in the container"
