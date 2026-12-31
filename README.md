@@ -37,6 +37,28 @@ ESP32-S3 on ESP-IDF's QEMU. On boards:
 
 `mbedtls`, `ssl_socket` and MQTT over TLS are there on the ESP32-S3 only.
 
+## Getting started
+
+The `mspinel` command builds a project of your own (a directory with a
+`main.rb`) in a Docker image that carries the chip's SDK, Spinel and mspinel
+itself, and flashes the board from the host. It needs Docker and Ruby 3.2 or
+later, and no checkout of this repository or of Spinel.
+The gem and the images are not published yet; until they are, see
+[Releasing](#releasing) for how to build both here.
+
+```sh
+gem install mspinel
+mspinel new hello --example hello   # --board xiao_esp32s3 for an ESP32-S3
+cd hello
+mspinel sim                         # build and run it on the emulated chip
+mspinel flash monitor               # or on a board attached over USB
+```
+
+[`cli/README.md`](cli/README.md) describes the command. The rest of this
+README is about working on mspinel itself, in this repository; the
+examples, packages, path dependencies and tasks it describes, and what it
+says of [flashing](#flashing), apply to a project of your own too.
+
 ## Requirements
 
 - Docker
@@ -255,6 +277,37 @@ chip must pass, and those of `BOARD`'s own chip, in `test/sim/` (RP2350) or
 `# sim: <arguments>` in a program puts devices on its buses; for QEMU,
 `# beside: <script>` runs a Ruby program next to it, such as the TLS server
 of `test/esp-idf/tls`.
+
+`test:cli` runs the tests of the `mspinel` command, on the host and with a
+stand-in for Docker.
+
+## Releasing
+
+A tag `v<version>` (the gem's, `cli/lib/mspinel/version.rb`) publishes, once
+every CI job has passed, the release images to GHCR and then the gem to
+RubyGems (the `publish-image` and `publish-gem` jobs):
+
+- `ghcr.io/yuuu/mspinel:<version>-pico-sdk` and `<version>-esp-idf`
+  (`docker/release.Dockerfile`): each a development image with mspinel at
+  `/opt/mspinel`.
+- `mspinel`, the gem in `cli/`, which builds with the images of its own
+  version.
+
+Before the first release, RubyGems needs a pending trusted publisher for
+`mspinel` (this repository, the workflow `ci.yml`, the environment
+`release`), GitHub that environment, and after it the GHCR package has to be
+made public.
+
+To try the command on this checkout, build the images on the development
+ones. They get the names the gem looks for, so nothing is pulled;
+`MSPINEL_RELEASE_PICO_IMAGE` and `MSPINEL_RELEASE_ESP_IMAGE` name others, for
+the task and the command alike.
+
+```sh
+bundle exec rake release:image                      # and BOARD=xiao_esp32s3
+ruby cli/exe/mspinel new /tmp/hello
+ruby cli/exe/mspinel -C /tmp/hello sim
+```
 
 ## License
 
