@@ -120,6 +120,12 @@ task :image do
      "-f", "ports/#{BOARD.port}/docker/Dockerfile", "-t", BOARD.esp? ? ESP_IMAGE : IMAGE, "."
 end
 
+desc "Build the release image #{BOARD.image} on the development image of BOARD's SDK: what the mspinel gem (cli/) builds with"
+task "release:image" do
+  sh "docker", "build", "--build-arg", "BASE=#{BOARD.esp? ? ESP_IMAGE : IMAGE}", "--build-arg", "VERSION=#{MSpinel::VERSION}",
+     "-f", "docker/release.Dockerfile", "--target", BOARD.port, "-t", BOARD.image, "."
+end
+
 desc "Build the firmware into build/<board>/ (PROJECT=<dir> builds <dir>/main.rb in place of lib/main.rb; BOARD=<name> for another board: #{MSpinel::Board.names.join(", ")})"
 task :build do
   build

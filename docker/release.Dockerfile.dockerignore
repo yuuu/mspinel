@@ -1,0 +1,12 @@
+# The release images take these alone (the development images take nothing
+# of the repository, ../.dockerignore)
+*
+!LICENSE
+!THIRD_PARTY.md
+!core
+!boards
+!packages
+!examples
+!ports
+# a developer's own: passwords, keys
+examples/*/config.rb
