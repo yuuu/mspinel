@@ -1,10 +1,11 @@
-# Builds each SDK's development image once (kept in GHCR, tagged by the
-# Spinel commit and the Dockerfile), then in them: checks the format, builds
-# lib/main.rb, every example and test/path_deps/app for every board, and
-# runs the host tests and the emulators'. The release images
-# (docker/release.Dockerfile) are built on them, and the mspinel gem (cli/)
-# builds and runs projects with those as a user would; a v<version> tag
-# publishes both once every job has passed.
+# Builds each SDK's development image once for amd64 and for arm64 (kept in
+# GHCR, tagged by the Spinel commit and the Dockerfile), then in amd64's:
+# checks the format, builds lib/main.rb, every example and
+# test/path_deps/app for every board, and runs the host tests and the
+# emulators'. The release images
+# (docker/release.Dockerfile) are built on them for both, and the mspinel gem
+# (cli/) builds and runs projects with those as a user would; a v<version>
+# tag publishes both once every job has passed.
 name: ci
 
 on:
@@ -23,7 +24,7 @@ concurrency:
 
 jobs:
   image:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -31,11 +32,14 @@ jobs:
     strategy:
       matrix:
         port: [pico-sdk, esp-idf]
-    name: image-${{ matrix.port }}
-    # each of the two sets its own
+        arch: [amd64, arm64]
+    name: image-${{ matrix.port }}-${{ matrix.arch }}
+    # each of the four sets its own
     outputs:
-      pico-sdk: ${{ steps.tag.outputs.pico-sdk }}
-      esp-idf: ${{ steps.tag.outputs.esp-idf }}
+      pico-sdk-amd64: ${{ steps.tag.outputs.pico-sdk-amd64 }}
+      pico-sdk-arm64: ${{ steps.tag.outputs.pico-sdk-arm64 }}
+      esp-idf-amd64: ${{ steps.tag.outputs.esp-idf-amd64 }}
+      esp-idf-arm64: ${{ steps.tag.outputs.esp-idf-arm64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,9 +49,9 @@ jobs:
           spinel=$(cat .spinel-version)
           dockerfile=$(sha256sum ports/${{ matrix.port }}/docker/Dockerfile | cut -c1-12)
           owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
-          image="ghcr.io/$owner/mspinel-${{ matrix.port }}:${spinel:0:12}-$dockerfile"
+          image="ghcr.io/$owner/mspinel-${{ matrix.port }}:${spinel:0:12}-${dockerfile}${{ matrix.arch == 'arm64' && '-arm64' || '' }}"
           echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "${{ matrix.port }}=$image" >> "$GITHUB_OUTPUT"
+          echo "${{ matrix.port }}-${{ matrix.arch }}=$image" >> "$GITHUB_OUTPUT"
           echo "spinel=$spinel" >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
@@ -101,8 +105,8 @@ jobs:
           - { name: build-xiao_esp32s3, port: esp-idf, run: bundle exec rake build:all BOARD=xiao_esp32s3 }
     name: ${{ matrix.name }}
     env:
-      MSPINEL_PICO_IMAGE: ${{ needs.image.outputs.pico-sdk }}
-      MSPINEL_ESP_IMAGE: ${{ needs.image.outputs.esp-idf }}
+      MSPINEL_PICO_IMAGE: ${{ needs.image.outputs.pico-sdk-amd64 }}
+      MSPINEL_ESP_IMAGE: ${{ needs.image.outputs.esp-idf-amd64 }}
     steps:
       - name: Free disk space
         if: matrix.port == 'esp-idf'
@@ -120,7 +124,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - run: docker pull "${{ needs.image.outputs[matrix.port] }}"
+      - run: docker pull "${{ needs.image.outputs[format('{0}-amd64', matrix.port)] }}"
 
       - uses: actions/cache@v4
         with:
@@ -142,7 +146,7 @@ jobs:
   # emulated chip
   release:
     needs: image
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -151,12 +155,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { port: pico-sdk, board: pico2 }
-          - { port: esp-idf, board: xiao_esp32s3 }
-    name: release-${{ matrix.port }}
+          - { port: pico-sdk, board: pico2, arch: amd64 }
+          - { port: pico-sdk, board: pico2, arch: arm64 }
+          - { port: esp-idf, board: xiao_esp32s3, arch: amd64 }
+          - { port: esp-idf, board: xiao_esp32s3, arch: arm64 }
+    name: release-${{ matrix.port }}-${{ matrix.arch }}
     env:
-      MSPINEL_PICO_IMAGE: ${{ needs.image.outputs.pico-sdk }}
-      MSPINEL_ESP_IMAGE: ${{ needs.image.outputs.esp-idf }}
+      MSPINEL_PICO_IMAGE: ${{ needs.image.outputs[format('pico-sdk-{0}', matrix.arch)] }}
+      MSPINEL_ESP_IMAGE: ${{ needs.image.outputs[format('esp-idf-{0}', matrix.arch)] }}
       MSPINEL_RELEASE_PICO_IMAGE: mspinel:ci-pico-sdk
       MSPINEL_RELEASE_ESP_IMAGE: mspinel:ci-esp-idf
     steps:
@@ -194,12 +200,13 @@ jobs:
           grep -q "^spinel_main returned 0" "$RUNNER_TEMP/path_deps.log"
 
   # A v<version> tag: the release images as
-  # ghcr.io/<owner>/mspinel:<version>-<port>, then the gem, which builds with
-  # them, on RubyGems (trusted publishing, from the release environment)
+  # ghcr.io/<owner>/mspinel:<version>-<port>-<arch>, then as one name for
+  # both, <version>-<port>, then the gem, which builds with that, on RubyGems
+  # (trusted publishing, from the release environment)
   publish-image:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [image, check, release]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 30
     environment: release
     permissions:
@@ -208,12 +215,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - { port: pico-sdk, board: pico2 }
-          - { port: esp-idf, board: xiao_esp32s3 }
-    name: publish-image-${{ matrix.port }}
+          - { port: pico-sdk, board: pico2, arch: amd64 }
+          - { port: pico-sdk, board: pico2, arch: arm64 }
+          - { port: esp-idf, board: xiao_esp32s3, arch: amd64 }
+          - { port: esp-idf, board: xiao_esp32s3, arch: arm64 }
+    name: publish-image-${{ matrix.port }}-${{ matrix.arch }}
     env:
-      MSPINEL_PICO_IMAGE: ${{ needs.image.outputs.pico-sdk }}
-      MSPINEL_ESP_IMAGE: ${{ needs.image.outputs.esp-idf }}
+      MSPINEL_PICO_IMAGE: ${{ needs.image.outputs[format('pico-sdk-{0}', matrix.arch)] }}
+      MSPINEL_ESP_IMAGE: ${{ needs.image.outputs[format('esp-idf-{0}', matrix.arch)] }}
     steps:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -233,14 +242,42 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # under the name the gem looks for
       - name: Build and push the release image
         run: |
           bundle exec rake release:image BOARD=${{ matrix.board }}
-          docker push "$(ruby -r ./cli/lib/mspinel/board -e 'print MSpinel::Board.new("${{ matrix.board }}").image')"
+          image=$(ruby -r ./cli/lib/mspinel/board -e 'print MSpinel::Board.new("${{ matrix.board }}").image')
+          docker tag "$image" "$image-${{ matrix.arch }}"
+          docker push "$image-${{ matrix.arch }}"
+
+  # The name the gem looks for, from which Docker takes the host's own
+  publish-manifest:
+    needs: publish-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Name the two architectures' images as one
+        run: |
+          for board in pico2 xiao_esp32s3; do
+            image=$(ruby -r ./cli/lib/mspinel/board -e 'print MSpinel::Board.new(ARGV[0]).image' "$board")
+            docker buildx imagetools create -t "$image" "$image-amd64" "$image-arm64"
+          done
 
   publish-gem:
-    needs: publish-image
+    needs: publish-manifest
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
