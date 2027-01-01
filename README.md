@@ -285,11 +285,11 @@ stand-in for Docker.
 
 A tag `v<version>` (the gem's, `cli/lib/mspinel/version.rb`) publishes, once
 every CI job has passed, the release images to GHCR and then the gem to
-RubyGems (the `publish-image` and `publish-gem` jobs):
+RubyGems (the `publish-image`, `publish-manifest` and `publish-gem` jobs):
 
 - `ghcr.io/yuuu/mspinel:<version>-pico-sdk` and `<version>-esp-idf`
   (`docker/release.Dockerfile`): each a development image with mspinel at
-  `/opt/mspinel`.
+  `/opt/mspinel`, for amd64 and arm64 under the one name.
 - `mspinel`, the gem in `cli/`, which builds with the images of its own
   version.
 
