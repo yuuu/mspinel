@@ -8,7 +8,9 @@
 - `board.rb`: what is where on the board, for `require "board"`. A program
   that takes its pins from it runs on every board as it is.
 
-To add a board, copy the nearest one. Every `board.rb` defines the same
+To add a board, copy the nearest one, and list it in
+`cli/lib/mspinel/board.rb`, where the Rakefile and the `mspinel` command
+look it up (`rake test:cli` holds the two together). Every `board.rb` defines the same
 constants:
 
 | Constant | |

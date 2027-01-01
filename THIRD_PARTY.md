@@ -2,7 +2,8 @@
 
 mspinel itself is under the MIT License (`LICENSE`). A firmware built with
 it contains parts of the software below, and whoever distributes one takes
-on their notice requirements. The paths are in the development image.
+on their notice requirements. The paths are in the development images,
+and in the release images built on them.
 
 | Software | License | Where its terms are |
 |---|---|---|

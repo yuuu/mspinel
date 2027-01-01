@@ -2,6 +2,7 @@
 /build-test/
 /build-host-test/
 /.ccache/
+/cli/*.gem
 /.spinel-checkout/
 /examples/*/config.rb
 /CLAUDE.local.md

@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
-module MSpinel
-  # What the Rakefile reports before it exits 1
-  class Error < StandardError; end
+require_relative "error"
 
+module MSpinel
   # The path dependencies of a project's spin.toml: the
   # `name = { path = "..." }` form of its [dependencies], relative to the
   # file, and those of each dependency's own spin.toml. Other sources (git,

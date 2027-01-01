@@ -23,10 +23,20 @@ the two share usually belongs in both. Usage is in README.md.
 - `Rakefile`: host-side tasks. `build/<board>/` per `BOARD`;
   `build/<board>-sim/` is the same without the USB console, for `rake sim`.
   Every build passes `MSPINEL_MAIN` and `MSPINEL_DEPS`, so a cached value
-  never outlives the call. `tools/spin_toml.rb` reads a project's path
-  dependencies, `tools/board.rb` a board's `board.json`, and `tools/pico.rb`
-  and `tools/esp.rb` are flash and monitor. A task that depends on the SDK
+  never outlives the call. A task that depends on the SDK
   asks `BOARD.esp?` and runs in `board_container`.
+- `cli/`: the `mspinel` gem, the command that builds a project in a release
+  image. `lib/mspinel/` is shared with the Rakefile but for `cli.rb`:
+  `spin_toml.rb` reads a project's path dependencies, `board.rb` lists the
+  boards (the gem has no `boards/`; a test compares them) and names their
+  images, `pico.rb` and `esp.rb` are flash and monitor. It runs on Ruby 3.2.
+  A build option added to the Rakefile usually belongs in `cli.rb` too.
+  `test/` (`rake test:cli`) puts a fake `docker` on PATH.
+- `docker/release.Dockerfile`: the release images, a target for each SDK on
+  its development image, with mspinel at `/opt/mspinel` (`rake
+  release:image`). `release.Dockerfile.dockerignore` lists what goes in. The
+  user running a build cannot write there: what a build makes goes in the
+  project's `build/<board>/`, which `cli.rb` starts anew for another image.
 - `boards/<name>/`: see its README. A pin or an LED's place goes in
   `board.rb`, never in a package or an example.
 - `core/`: what no SDK is named in, prefixed `mspinel_`.
