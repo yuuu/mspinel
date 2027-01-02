@@ -27,18 +27,20 @@ RP2350 on [rp2350sim](https://github.com/akhenakh/rp2350sim) and an
 ESP32-S3 on ESP-IDF's QEMU. On boards:
 
 - **RP2350: a first run on a Pico 2 W**: the LED (which hangs on the Wi-Fi
-  chip), the console over USB, the restart into BOOTSEL mode over USB, and
-  the board as a Wi-Fi access point, which a device joined. Nothing else
-  has been tried on a board, and nothing at all on a Pico 2. Of that, no
-  test covers what the emulator does not model: joining a Wi-Fi network,
-  traffic over Wi-Fi, `rake flash` and `rake monitor` themselves, and the
-  erratum E9 (see [RP2350](#rp2350)).
-- **ESP32-S3: the current version has run `lib/main.rb` on a board**: the
-  LED and the console over USB. An earlier version, before Spinel was last
-  updated, also ran GPIO, PWM, UART, SPI, the pulse counter, the board as a
-  Wi-Fi access point and TCP over it, and cryptography. Joining a Wi-Fi
-  network, TLS on a board, and I2C with a device on the bus have not been
-  tried.
+  chip), the console over USB, the restart into BOOTSEL mode over USB, the
+  board as a Wi-Fi access point, which a device joined, and `mspinel flash`
+  and `mspinel monitor` from a Mac, with `examples/hello` and
+  `examples/blink`. Nothing else has been tried on a board, and nothing at
+  all on a Pico 2. Of that, no test covers what the emulator does not
+  model: joining a Wi-Fi network, traffic over Wi-Fi, writing with
+  picotool, and the erratum E9 (see [RP2350](#rp2350)).
+- **ESP32-S3: the current version has run on a XIAO ESP32S3**: the LED, the
+  console over USB, and `mspinel flash` and `mspinel monitor` from a Mac,
+  with `examples/hello` and `examples/blink`. An earlier version, before
+  Spinel was last updated, also ran GPIO, PWM, UART, SPI, the pulse counter,
+  the board as a Wi-Fi access point and TCP over it, and cryptography.
+  Joining a Wi-Fi network, TLS on a board, and I2C with a device on the bus
+  have not been tried.
 
 `mbedtls`, `ssl_socket` and MQTT over TLS are there on the ESP32-S3 only.
 
